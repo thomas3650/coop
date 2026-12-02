@@ -95,7 +95,7 @@ def test_auto_release_skips_a_release_that_exists() -> None:
     """A second run for the same merge ends in decide once the release exists, before release=true."""
     steps = _load("auto-release.yml")["jobs"]["decide"]["steps"]
     [step] = [s for s in steps if s.get("name") == "The tag"]
-    assert step["env"]["GH_TOKEN"] == "${{ github.token }}"
+    assert step["env"]["GH_TOKEN"] == "${{ github.token }}"  # noqa: S105 -- GitHub Actions expression
     assert step["env"]["GH_REPO"] == "${{ github.repository }}"
     run = step["run"]
     assert 'gh release view "$TAG"' in run
@@ -231,7 +231,7 @@ def test_pre_commit_workflow() -> None:
 
 
 def test_gitleaks_workflow_pins_version_timeout_and_concurrency() -> None:
-    """gitleaks.yml pins GITLEAKS_VERSION to match .pre-commit-config.yaml, with timeout and PR-only concurrency."""
+    """gitleaks.yml pins GITLEAKS_VERSION to match the gitleaks/gitleaks hook in .pre-commit-config.yaml."""
     workflow = _load("gitleaks.yml")
     assert (
         workflow["concurrency"]["cancel-in-progress"]
@@ -245,7 +245,37 @@ def test_gitleaks_workflow_pins_version_timeout_and_concurrency() -> None:
     version = step["env"]["GITLEAKS_VERSION"]
     assert version == "8.30.1"
     config_text = (WORKFLOWS.parent.parent / ".pre-commit-config.yaml").read_text(encoding="utf-8")
-    assert f"v{version}" in config_text
+    match = re.search(
+        r"repo:\s*https://github\.com/gitleaks/gitleaks\s*\n\s*rev:\s*[0-9a-f]{40}\s+#\s*frozen:\s*v(\S+)",
+        config_text,
+    )
+    assert match is not None, "gitleaks/gitleaks repo entry with '# frozen: v...' not found"
+    assert match.group(1) == version
+
+
+def test_every_job_has_timeout_minutes() -> None:
+    """Every runner job in every workflow sets timeout-minutes."""
+    for name, workflow in _all().items():
+        for job_name, job in workflow["jobs"].items():
+            if "uses" in job:
+                continue
+            timeout = job.get("timeout-minutes")
+            assert isinstance(timeout, int) and timeout > 0, (
+                f"{name}: job {job_name!r} is missing timeout-minutes"
+            )
+
+
+def test_pull_request_workflows_have_pr_only_concurrency() -> None:
+    """Every workflow triggered by pull_request cancels superseded PR runs only."""
+    for name, workflow in _all().items():
+        if "pull_request" not in _on(workflow):
+            continue
+        concurrency = workflow.get("concurrency")
+        assert isinstance(concurrency, dict), f"{name}: missing concurrency block"
+        assert concurrency.get("group"), f"{name}: concurrency missing group"
+        assert (
+            concurrency.get("cancel-in-progress") == "${{ github.event_name == 'pull_request' }}"
+        ), f"{name}: concurrency must cancel PR runs only"
 
 
 def test_pre_commit_config_hooks_and_pins() -> None:

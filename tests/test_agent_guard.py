@@ -143,7 +143,7 @@ def test_allows_normal_commands(command: str) -> None:
 def test_cli_reads_stdin_and_outputs_decision() -> None:
     assert _GUARD_PATH.is_file(), f"Missing guard hook at {_GUARD_PATH}"
     payload = json.dumps(_read_payload(".env", cwd=_ROOT))
-    proc = subprocess.run(
+    proc = subprocess.run(  # noqa: S603 -- fixed argv invoking repo guard script
         [sys.executable, str(_GUARD_PATH)],
         input=payload,
         text=True,

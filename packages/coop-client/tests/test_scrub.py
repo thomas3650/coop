@@ -63,7 +63,7 @@ def test_masks_by_key(key: str) -> None:
 
 
 def test_app_installation_id_becomes_uuid_in_headers_and_forms() -> None:
-    secret = "inst-s3cr3t"
+    secret = "inst-s3cr3t"  # noqa: S105 -- synthetic test fixture for scrubber
     assert scrub_headers([("App-Installation-Id", secret)]) == [["App-Installation-Id", "<uuid>"]]
     assert scrub_form(f"app_installation_id={secret}") == [["app_installation_id", "<uuid>"]]
 
@@ -153,7 +153,7 @@ def test_phone_rule_leaves_longer_digit_runs() -> None:
 
 
 def test_masks_known_secret_anywhere() -> None:
-    secret = "pa ss/w@rd+1"
+    secret = "pa ss/w@rd+1"  # noqa: S105 -- synthetic test fixture for scrubber
     for url in [
         f"https://example.test/cb?x={quote(secret, safe='')}&y=1",
         f"https://example.test/cb?x={quote_plus(secret)}&y=1",
@@ -243,8 +243,8 @@ def test_masks_bearer_value_inside_json_text() -> None:
 
 
 def test_masks_form_body_by_key() -> None:
-    secret_code = "c0de/s3cr3t+@"
-    secret_pw = "pw s3cr3t@"
+    secret_code = "c0de/s3cr3t+@"  # noqa: S105 -- synthetic test fixture for scrubber
+    secret_pw = "pw s3cr3t@"  # noqa: S105 -- synthetic test fixture for scrubber
     body = (
         f"grant_type=authorization_code&code={quote_plus(secret_code)}"
         f"&Password={quote_plus(secret_pw)}&redirect_uri=coop%3A%2F%2Fcb"
@@ -261,7 +261,7 @@ def test_masks_form_body_by_key() -> None:
 
 
 def test_masks_url_query_by_key() -> None:
-    secret = "st@te/s3cr3t"
+    secret = "st@te/s3cr3t"  # noqa: S105 -- synthetic test fixture for scrubber
     url = (
         f"https://login.example.test/connect/authorize?scope=openid&state={quote(secret, safe='')}"
     )
@@ -273,7 +273,7 @@ def test_masks_url_query_by_key() -> None:
 
 
 def test_masks_url_fragment_by_key() -> None:
-    secret = "c0de-s3cr3t"
+    secret = "c0de-s3cr3t"  # noqa: S105 -- synthetic test fixture for scrubber
     out = scrub_url(f"coop://callback#code={secret}&session_state=xyz-s3cr3t")
     _assert_absent(out, secret)
     assert "xyz-s3cr3t" not in out
@@ -281,7 +281,7 @@ def test_masks_url_fragment_by_key() -> None:
 
 
 def test_masks_location_and_referer_header_queries() -> None:
-    secret = "c0de-s3cr3t"
+    secret = "c0de-s3cr3t"  # noqa: S105 -- synthetic test fixture for scrubber
     out = scrub_headers(
         [
             ("Location", f"coop://callback?code={secret}&state=st-s3cr3t"),
@@ -396,7 +396,7 @@ def test_masks_numeric_path_segments_in_location_header() -> None:
     ],
 )
 def test_masks_api_key_signature_and_token_keys(key: str) -> None:
-    secret = "k-s3cr3t"
+    secret = "k-s3cr3t"  # noqa: S105 -- synthetic test fixture for scrubber
     assert scrub_json({key: secret}) == {key: "<redacted>"}
     assert scrub_headers([(key, secret)]) == [[key, "<redacted>"]]
 

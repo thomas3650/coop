@@ -22,6 +22,10 @@ _ROOT = Path(__file__).resolve().parents[1]
     ],
 )
 def test_gitignore_covers_private_paths(path: str) -> None:
-    result = subprocess.run(["git", "check-ignore", "-q", path], cwd=_ROOT, check=False)
+    result = subprocess.run(  # noqa: S603 -- fixed git argv in test
+        ["git", "check-ignore", "-q", path],  # noqa: S607 -- git on PATH
+        cwd=_ROOT,
+        check=False,
+    )
 
     assert result.returncode == 0, f"{path} is not gitignored"

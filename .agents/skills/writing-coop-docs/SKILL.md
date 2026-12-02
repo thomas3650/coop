@@ -49,7 +49,6 @@ Precedence when documents disagree: **code > `docs/research/` >
   enforces it.
 - Use the terms in `docs/domain-language.md`.
 - Never write a credential, a token, a real name or an email into a doc.
-- After editing, `git add` the docs, then run
-  `uv run python scripts/check_doc_links.py` (or `python3` without uv) and
-  `uv run pytest tests/test_docs_name_no_code.py`. The link check reads tracked
-  files only, so an unstaged new doc goes unchecked.
+- After editing, run
+  `uv run python scripts/check_links.py` (or `python3` without uv) and
+  `uv run pytest tests/test_docs_name_no_code.py`.

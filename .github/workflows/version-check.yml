@@ -5,6 +5,10 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: version-check-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 defaults:
   run:
     shell: bash
@@ -13,6 +17,7 @@ jobs:
   version-check:
     if: github.event.pull_request.draft == false
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:

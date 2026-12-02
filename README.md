@@ -31,11 +31,17 @@ Where credentials live: [`AGENTS.md`](AGENTS.md), Secrets. `.gitignore` covers
 The gates. None sends a request to Coop: the suite deselects tests marked `live`.
 
 ```bash
+./scripts/check
+```
+
+Or each gate individually:
+
+```bash
 uv run pytest
 uv run ruff check
 uv run ruff format --check
 uv run mypy
-uv run python scripts/check_doc_links.py
+uv run python scripts/check_links.py
 ```
 
 | Runnable | What it costs |
