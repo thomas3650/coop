@@ -6,7 +6,7 @@ Closes #
 
 ## Checklist
 
-- [ ] Gates pass (`CLAUDE.md` → *Commands*)
+- [ ] Gates pass (`AGENTS.md` → *Commands*)
 - [ ] Title is `type(scope)!: text`; `feat`, `fix` and `perf` release, the other types release nothing
 - [ ] No private data: tokens, ids, captures, list contents, personal data
 - [ ] Docs updated, through the `writing-coop-docs` skill

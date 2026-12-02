@@ -1,7 +1,7 @@
 """The docs describe how things behave; they never name this repo's code.
 
 Covers every tracked `.md` file under `docs/` and `README.md`. `docs/superpowers/` and
-`docs/research/` are dated records and may name files. `CLAUDE.md` and `.claude/` are agent
+`docs/research/` are dated records and may name files. `AGENTS.md` and `.agents/` are agent
 instructions, which must name scripts. A command in a fenced block of `README.md` is
 allowed: a person types it.
 """

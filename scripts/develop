@@ -2,7 +2,7 @@
 # Run a local Home Assistant with the coop_dk integration, for checking a feature in the browser.
 # config/ is gitignored and holds a real HA config: never commit it.
 # Starting HA sends nothing to Coop; setting up the integration does once it can log in, so that
-# needs the owner's yes and the owner's real HA must not hold the Coop login (CLAUDE.md).
+# needs the owner's yes and the owner's real HA must not hold the Coop login (AGENTS.md).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

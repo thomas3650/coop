@@ -23,7 +23,7 @@ change here is one table row.**
 | `docs/api-standard.md` | the shape of a `docs/api.md` entry, redaction and the checklist | change only when the standard itself changes |
 | `docs/reverse-engineering.md` | how this project's capture rig differs from nortecgo's and nota's | one delta row; what a run showed goes in `docs/research/` |
 | `docs/releasing.md` | how a merge releases, and what differs from HA-NortecGo's release rules | one row in its table |
-| `CLAUDE.md` | the rules an agent must not break | a rule, only when it binds behaviour |
+| `AGENTS.md` | the rules an agent must not break | a rule, only when it binds behaviour |
 
 Precedence when documents disagree: **code > `docs/research/` >
 `docs/requirements.md`.**
@@ -45,7 +45,7 @@ Precedence when documents disagree: **code > `docs/research/` >
 - **Docs describe behaviour.** Outside `docs/superpowers/` and `docs/research/`,
   no doc names this repo's packages, modules, functions or classes, a source
   path, or pasted code; a README command is allowed in a fenced block
-  (`CLAUDE.md`, Docs describe behaviour). `tests/test_docs_name_no_code.py`
+  (`AGENTS.md`, Docs describe behaviour). `tests/test_docs_name_no_code.py`
   enforces it.
 - Use the terms in `docs/domain-language.md`.
 - Never write a credential, a token, a real name or an email into a doc.
