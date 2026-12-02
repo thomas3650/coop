@@ -17,7 +17,14 @@ from typing import Any
 
 MANIFEST = "custom_components/coop_dk/manifest.json"
 CHANGELOG = "CHANGELOG.md"
-REQUIRED_WORKFLOWS: tuple[str, ...] = ("lint", "tests", "hassfest", "hacs", "gitleaks")
+REQUIRED_WORKFLOWS: tuple[str, ...] = (
+    "lint",
+    "tests",
+    "pre-commit",
+    "hassfest",
+    "hacs",
+    "gitleaks",
+)
 RELEASING: dict[str, str] = {"feat": "minor", "fix": "patch", "perf": "patch"}
 NON_RELEASING: frozenset[str] = frozenset({"refactor", "docs", "chore", "ci", "test", "process"})
 GROUP_ORDER: tuple[str, ...] = (

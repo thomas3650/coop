@@ -207,3 +207,71 @@ def test_release_job_uses_only_checkout() -> None:
     steps = _load("release.yml")["jobs"]["release"]["steps"]
     uses = [s["uses"].split("@")[0] for s in steps if "uses" in s]
     assert uses == ["actions/checkout"]
+
+
+def test_pre_commit_workflow() -> None:
+    """pre-commit runs on push to main and PRs with timeout, PR-only concurrency, and --all-files."""
+    workflow = _load("pre-commit.yml")
+    assert workflow["name"] == "pre-commit"
+    on = _on(workflow)
+    assert on["push"]["branches"] == ["main"]
+    assert "pull_request" in on
+    assert workflow["permissions"] == {"contents": "read"}
+    assert (
+        workflow["concurrency"]["cancel-in-progress"]
+        == "${{ github.event_name == 'pull_request' }}"
+    )
+    assert list(workflow["jobs"]) == ["pre-commit"]
+    job = workflow["jobs"]["pre-commit"]
+    assert job["timeout-minutes"] == 10
+    checkout = next(s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@"))
+    assert checkout["with"]["persist-credentials"] is False
+    run_steps = [s["run"] for s in job["steps"] if "run" in s]
+    assert any("pre-commit" in run and "--all-files" in run for run in run_steps)
+
+
+def test_gitleaks_workflow_pins_version_timeout_and_concurrency() -> None:
+    """gitleaks.yml pins GITLEAKS_VERSION to match .pre-commit-config.yaml, with timeout and PR-only concurrency."""
+    workflow = _load("gitleaks.yml")
+    assert (
+        workflow["concurrency"]["cancel-in-progress"]
+        == "${{ github.event_name == 'pull_request' }}"
+    )
+    job = workflow["jobs"]["gitleaks"]
+    assert job["timeout-minutes"] == 10
+    step = next(
+        s for s in job["steps"] if s.get("uses", "").startswith("gitleaks/gitleaks-action@")
+    )
+    version = step["env"]["GITLEAKS_VERSION"]
+    assert version == "8.30.1"
+    config_text = (WORKFLOWS.parent.parent / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+    assert f"v{version}" in config_text
+
+
+def test_pre_commit_config_hooks_and_pins() -> None:
+    """Pre-commit hooks are SHA-pinned, keep no-commit-to-branch, and omit no-push-to-main."""
+    config = yaml.safe_load(
+        (WORKFLOWS.parent.parent / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+    )
+    assert isinstance(config, dict)
+    hook_ids: list[str] = []
+    for repo in config["repos"]:
+        assert repo["repo"] != "local"
+        assert re.fullmatch(r"[0-9a-f]{40}", repo["rev"]), repo["repo"]
+        hook_ids.extend(hook["id"] for hook in repo["hooks"])
+    assert "no-push-to-main" not in hook_ids
+    for expected in (
+        "no-commit-to-branch",
+        "check-yaml",
+        "check-json",
+        "check-toml",
+        "end-of-file-fixer",
+        "trailing-whitespace",
+        "detect-private-key",
+        "check-added-large-files",
+        "gitleaks",
+        "actionlint",
+        "zizmor",
+        "ruff-check",
+    ):
+        assert expected in hook_ids

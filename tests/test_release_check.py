@@ -534,7 +534,11 @@ def test_runs_one_missing() -> None:
 
 def test_runs_one_failed_or_running() -> None:
     """A failed or still running workflow is a problem."""
-    runs = [*_green()[:3], _run("hacs", "failure"), _run("gitleaks", None)]
+    runs = [
+        *(run for run in _green() if run["name"] not in {"hacs", "gitleaks"}),
+        _run("hacs", "failure"),
+        _run("gitleaks", None),
+    ]
     assert runs_problems({"workflow_runs": runs}) == [
         "hacs: failure",
         "gitleaks: in_progress",

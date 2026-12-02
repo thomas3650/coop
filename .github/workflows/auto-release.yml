@@ -3,7 +3,7 @@ on:
   # zizmor: ignore[dangerous-triggers] only successful push runs on main from this repo go on (the decide
   # job's if:), and no PR code runs.
   workflow_run:
-    workflows: [lint, tests, gitleaks, hassfest, hacs]
+    workflows: [lint, tests, pre-commit, gitleaks, hassfest, hacs]
     types: [completed]
     branches: [main]
 
