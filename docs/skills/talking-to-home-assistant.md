@@ -18,7 +18,7 @@ Dashboards (adding the list card to the real dashboard is the owner's job), auto
 
 ## One session at a time
 
-Coop allows one session at a time ([R-ACCOUNT-2](../requirements.md#r-account-2), [`AGENTS.md`, Live requests](../../AGENTS.md#live-requests)). The Coop integration on the owner's real Home Assistant holds the session. Before a capture, a live test run, or a dev Home Assistant pointed at the real Coop, disable the integration (`ha_set_integration`) on the owner's yes, and enable it again afterwards on a fresh yes.
+This project runs one Coop session at a time ([R-ACCOUNT-2](../requirements.md#r-account-2), [`AGENTS.md`, Live requests](../../AGENTS.md#live-requests)). The Coop integration on the owner's real Home Assistant holds the session. Before a capture, a live test run, or a dev Home Assistant pointed at the real Coop, disable the integration (`ha_set_integration`) on the owner's yes, and enable it again afterwards on a fresh yes.
 
 ## The way to the box
 
