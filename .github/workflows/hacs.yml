@@ -9,9 +9,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: hacs-${{ github.event.pull_request.number || github.ref }}
+  # Only superseded PR runs: every push to main is checked.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   hacs:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: hacs/action@d556e736723344f83838d08488c983a15381059a  # 22.5.0
         with:

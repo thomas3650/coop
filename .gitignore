@@ -17,6 +17,9 @@ __pycache__/
 
 # mitmproxy captures of the Coop app: tokens, member data, list content
 .captures/
+captures/
+# local scratch files
+local/
 # a dev Home Assistant's config directory
 /config/
 # the Coop app's own binaries and anything decompiled from them

@@ -86,7 +86,7 @@ Check your diff for each before you report.
 ## Verify before reporting done
 
 Run every gate in [`AGENTS.md` § Commands](../../AGENTS.md#commands) and paste
-what each printed. The link check reads only tracked files: `git add` a new doc before you run it.
+what each printed.
 
 Paste the real output. If something fails, say so with the output — never
 report green you did not see.

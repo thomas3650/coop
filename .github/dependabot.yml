@@ -1,0 +1,41 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    commit-message:
+      prefix: chore
+      include: scope
+    schedule:
+      interval: monthly
+    # A new release waits a week, so a bad one is likely pulled before it reaches the repo.
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ["*"]
+  # The hook revs in .pre-commit-config.yaml, which CI runs too.
+  - package-ecosystem: pre-commit
+    directory: /
+    commit-message:
+      prefix: chore
+      include: scope
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      pre-commit:
+        patterns: ["*"]
+  # The dependencies and the dev tools of pyproject.toml, through uv.lock.
+  - package-ecosystem: uv
+    directory: /
+    commit-message:
+      prefix: chore
+      include: scope
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      uv:
+        patterns: ["*"]

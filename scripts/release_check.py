@@ -17,7 +17,13 @@ from typing import Any
 
 MANIFEST = "custom_components/coop_dk/manifest.json"
 CHANGELOG = "CHANGELOG.md"
-REQUIRED_WORKFLOWS: tuple[str, ...] = ("lint", "tests", "hassfest", "hacs", "gitleaks")
+REQUIRED_WORKFLOWS: tuple[str, ...] = (
+    "check",
+    "pre-commit",
+    "gitleaks",
+    "hacs",
+    "hassfest",
+)
 RELEASING: dict[str, str] = {"feat": "minor", "fix": "patch", "perf": "patch"}
 NON_RELEASING: frozenset[str] = frozenset({"refactor", "docs", "chore", "ci", "test", "process"})
 GROUP_ORDER: tuple[str, ...] = (
@@ -494,8 +500,11 @@ def tag_commit(ls_remote: str, tag: str) -> str | None:
 
 def _git_show(rev: str, path: str) -> str:
     try:
-        result = subprocess.run(
-            ["git", "show", f"{rev}:{path}"], check=True, capture_output=True, text=True
+        result = subprocess.run(  # noqa: S603 -- fixed git argv, no shell
+            ["git", "show", f"{rev}:{path}"],  # noqa: S607 -- git on PATH
+            check=True,
+            capture_output=True,
+            text=True,
         )
     except subprocess.CalledProcessError as err:
         raise ReleaseCheckError(f"Can't read {path} at {rev}: {err.stderr.strip()}") from err
@@ -517,7 +526,12 @@ def _today() -> str:
 
 
 def _git(*args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["git", *args], check=False, capture_output=True, text=True)
+    return subprocess.run(  # noqa: S603 -- fixed git binary with internal argv, no shell
+        ["git", *args],  # noqa: S607 -- git on PATH
+        check=False,
+        capture_output=True,
+        text=True,
+    )
 
 
 def _release_pr(title_text: str) -> int:

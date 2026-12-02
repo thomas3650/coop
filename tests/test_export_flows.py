@@ -272,7 +272,7 @@ def test_unparseable_multipart_becomes_binary(tmp_path: Path) -> None:
 
 
 def test_known_secrets_are_masked_in_every_spelling(tmp_path: Path) -> None:
-    secret = 'pa"ss w@rd/1'
+    secret = 'pa"ss w@rd/1'  # noqa: S105 -- synthetic test fixture for scrubber
     flow = _flow(
         url=f"https://x.test/a?q={quote(secret, safe='')}",
         response_body=json.dumps({"note": secret}).encode(),

@@ -534,19 +534,23 @@ def test_runs_one_missing() -> None:
 
 def test_runs_one_failed_or_running() -> None:
     """A failed or still running workflow is a problem."""
-    runs = [*_green()[:3], _run("hacs", "failure"), _run("gitleaks", None)]
+    runs = [
+        *(run for run in _green() if run["name"] not in {"hacs", "gitleaks"}),
+        _run("hacs", "failure"),
+        _run("gitleaks", None),
+    ]
     assert runs_problems({"workflow_runs": runs}) == [
-        "hacs: failure",
         "gitleaks: in_progress",
+        "hacs: failure",
     ]
 
 
 def test_runs_newest_counts() -> None:
     """Only the newest run of a workflow counts."""
-    older_failed = [*_green(), _run("tests", "failure", "2026-09-29T09:00:00Z")]
+    older_failed = [*_green(), _run("check", "failure", "2026-09-29T09:00:00Z")]
     assert runs_problems({"workflow_runs": older_failed}) == []
-    newer_failed = [*_green(), _run("tests", "failure", "2026-09-29T11:00:00Z")]
-    assert runs_problems({"workflow_runs": newer_failed}) == ["tests: failure"]
+    newer_failed = [*_green(), _run("check", "failure", "2026-09-29T11:00:00Z")]
+    assert runs_problems({"workflow_runs": newer_failed}) == ["check: failure"]
 
 
 def test_runs_other_workflows_ignored() -> None:
@@ -576,8 +580,8 @@ def test_tag_commit() -> None:
 
 
 def _git(repo: Path, *args: str) -> str:
-    result = subprocess.run(
-        [
+    result = subprocess.run(  # noqa: S603 -- fixed git binary in test helper
+        [  # noqa: S607 -- git on PATH
             "git",
             "-C",
             str(repo),
@@ -692,7 +696,7 @@ def test_cli_runs_green(
     assert "All required workflows passed" in capsys.readouterr().out
     monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({"workflow_runs": _green()[1:]})))
     assert main(["runs-green"]) == 1
-    assert "lint: no push run" in capsys.readouterr().out
+    assert "check: no push run" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("stdin", ["not json", "[]"])
@@ -832,8 +836,8 @@ def test_release_pr_two_releasing_prs(
     _commit_all(origin, "fix: main's fix")
     _git(work, "fetch", "-q", "origin")
     # The two changelogs conflict, so check=False; the recipe below resolves it.
-    merge = subprocess.run(
-        [
+    merge = subprocess.run(  # noqa: S603 -- fixed git merge argv in test
+        [  # noqa: S607 -- git on PATH
             "git",
             "-C",
             str(work),

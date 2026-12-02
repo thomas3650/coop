@@ -157,11 +157,17 @@ The gates, all of which must pass before a push. The suite deselects tests
 marked `live` (Tests, above):
 
 ```bash
-uv run pytest
+./scripts/check
+```
+
+Which runs:
+
+```bash
 uv run ruff check
 uv run ruff format --check
 uv run mypy
-uv run python scripts/check_doc_links.py
+uv run pytest
+uv run python scripts/check_links.py
 ```
 
 `uv run pytest -m live` runs the tests that reach the real Coop with the

@@ -42,7 +42,7 @@ def _forbidden(root: Path) -> re.Pattern[str]:
 
 def _docs(root: Path) -> list[Path]:
     listed = subprocess.run(
-        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "*.md"],
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "*.md"],  # noqa: S607 -- git on PATH
         cwd=root,
         capture_output=True,
         text=True,
@@ -80,7 +80,7 @@ def test_docs_name_no_code() -> None:
 
 
 def _repo(tmp_path: Path, doc: str, text: str) -> Path:
-    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)  # noqa: S607 -- git on PATH
     (tmp_path / "packages/coop-client/src/coop_client").mkdir(parents=True)
     (tmp_path / "packages/coop-client/src/coop_client/scrub.py").write_text("")
     (tmp_path / doc).parent.mkdir(parents=True, exist_ok=True)
