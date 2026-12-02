@@ -145,12 +145,12 @@
 **Interfaces:**
 - Produces: `AGENTS.md` with `@[Way of working](docs/way-of-working.md)`, `@[Documentation map](docs/README.md)`, `@[Security](docs/security.md)`, `@[Notes](docs/notes.md)` and hard rule 9 (`P-SEC-4`); numbered `docs/decisions.md` (`D1`–`D6`) with `- Differs from the hub:` lines.
 
-- [ ] **Step 1: Write failing test `tests/test_docs_map.py`**
+- [x] **Step 1: Write failing test `tests/test_docs_map.py`**
   - Assert every top-level `.md` file in `docs/` (excluding `README.md`) is linked in `docs/README.md`.
-- [ ] **Step 2: Run test to verify failure**
+- [x] **Step 2: Run test to verify failure**
   - Run: `uv run pytest tests/test_docs_map.py -v`
   - Expected: FAIL (`docs/README.md` missing).
-- [ ] **Step 3: Write the docs and update `AGENTS.md` (using `writing-coop-docs`, obeying `R-REPO-4`)**
+- [x] **Step 3: Write the docs and update `AGENTS.md` (using `writing-coop-docs`, obeying `R-REPO-4`)**
   - Create `docs/architecture.md` (Parts, Contracts, Where data lives — no code names).
   - Create `docs/README.md` mapping every doc in `docs/`.
   - Rename `docs/memory.md` → `docs/notes.md` and add a *Dates to renew* table.
@@ -158,10 +158,10 @@
   - Create `docs/way-of-working.md` (issue → spec → plan → draft PR → review → squash merge, git worktrees per session, `status: active`/`status: in PR` labels, Coop's per-phase workflow & domain-language rules).
   - Slim `AGENTS.md` to an index with hard rules (including hard rule 9 for untrusted input) and `@[...](...)` includes.
   - Update any `docs/memory.md` references in `writing-coop-docs/SKILL.md` and `README.md`.
-- [ ] **Step 4: Run full gate suite**
+- [x] **Step 4: Run full gate suite**
   - Run: `git add -A && ./scripts/check`
   - Expected: PASS (`test_docs_map.py`, `test_docs_name_no_code.py`, `check_links.py` all green).
-- [ ] **Step 5: Commit, push, open PR 2, wait for CI, squash-merge**
+- [x] **Step 5: Commit, push, open PR 2, wait for CI, squash-merge**
 
 ---
 

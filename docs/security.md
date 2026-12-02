@@ -54,4 +54,4 @@ public repositories after 60 days of inactivity.
    enough because history and clones keep it. Then fix how it leaked.
 2. **A vulnerability:** report or track it through a private GitHub security advisory
    ([`SECURITY.md`](../SECURITY.md)), never a public issue.
-3. Record lasting lessons in [`memory.md`](memory.md).
+3. Record lasting lessons in [`notes.md`](notes.md).

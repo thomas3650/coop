@@ -1,13 +1,57 @@
 # Decisions
 
-A log of things this project deliberately will not build, and why. When a new one
-comes up, add a row and point it at a spec if there's a design behind it; a
-one-line "no" needs none.
+Lasting decisions, newest last. Each entry is short and points to where the reasoning is. Entries
+aren't edited, except to set their status to `superseded by D<n>`.
 
-| Decision | Why |
-|---|---|
-| Home Assistant never deletes an item and never clears Indkøbte varer | Nothing the family wrote may be lost from the dashboard; marking as shopped is the only way out ([R-LIST-6](requirements.md#r-list-6)) |
-| No product search when adding an item, no quantity editing, no renaming, and one list only, in phase 1 | The owner's [Goals](superpowers/specs/2026-10-20-coop-shopping-list-design.md#goals) set free text, quantity 1 and the one shared list; renaming is out per the spec's [integration section](superpowers/specs/2026-10-20-coop-shopping-list-design.md#4-the-home-assistant-integration) and [Not in this phase](superpowers/specs/2026-10-20-coop-shopping-list-design.md#not-in-this-phase) |
-| One repo for the client and the integration, not a public client and a private integration | One public repo from the first commit, the client bundled into the integration at release ([R-REPO-1](requirements.md#r-repo-1)) |
-| No listing in HACS's default store, and no support for other Coop members | Phase 1 is for the owner's own Home Assistant ([spec](superpowers/specs/2026-10-20-coop-shopping-list-design.md#not-in-this-phase)) |
-| Antigravity-only agent configuration (no Claude Code files) | This repo uses Antigravity (`AGENTS.md` and `.agents/`) without maintaining parallel Claude Code configuration |
+Format:
+
+```markdown
+### D<n>: <title>
+- **Date:** YYYY-MM-DD · **Status:** active | superseded by D<m>
+- **Decision:** one or two sentences.
+- **Why:** one or two sentences.
+- **Source:** link to the issue, spec (and section) or PR.
+```
+
+### D1: Never delete items or clear Indkøbte varer
+- **Date:** 2026-10-20 · **Status:** active
+- **Decision:** Home Assistant never deletes an item from the shared list and never clears Indkøbte varer.
+- **Why:** Nothing the family wrote may be lost from the dashboard; marking as shopped is the only way out.
+- **Source:** [R-LIST-6](requirements.md#r-list-6)
+
+### D2: Phase 1 list scope
+- **Date:** 2026-10-20 · **Status:** active
+- **Decision:** In phase 1, adding an item uses free text with quantity 1 and no product search, items are not renamed, and only the one shared list is shown.
+- **Why:** Keeps phase 1 focused on the owner's household dashboard needs without catalogue or multi-list complexity.
+- **Source:** [2026-10-20 spec — Goals](superpowers/specs/2026-10-20-coop-shopping-list-design.md#goals), [integration section](superpowers/specs/2026-10-20-coop-shopping-list-design.md#4-the-home-assistant-integration), and [Not in this phase](superpowers/specs/2026-10-20-coop-shopping-list-design.md#not-in-this-phase)
+
+### D3: One public repo for client and integration
+- **Date:** 2026-10-20 · **Status:** active
+- **Decision:** Both the Coop API client and the Home Assistant integration live in one public repository from the first commit, with the client bundled into the integration at release.
+- **Why:** One repo keeps the client and integration aligned without cross-repo release coordination while still letting the integration install cleanly through HACS.
+- **Source:** [R-REPO-1](requirements.md#r-repo-1)
+
+### D4: Personal HACS install only
+- **Date:** 2026-10-20 · **Status:** active
+- **Decision:** No listing in HACS's default store, and no support for other Coop members.
+- **Why:** Phase 1 is built solely for the owner's own Home Assistant with the owner's own Coop login.
+- **Source:** [2026-10-20 spec — Not in this phase](superpowers/specs/2026-10-20-coop-shopping-list-design.md#not-in-this-phase)
+
+### D5: Antigravity-only agent configuration
+- **Date:** 2026-12-02 · **Status:** active
+- **Decision:** This repo uses Antigravity (`AGENTS.md` and `.agents/`) without maintaining parallel Claude Code configuration (`CLAUDE.md`, `.claude/`). The agent pre-tool guard allows reading `.captures/`, `captures/`, `local/`, and `decompiled/` (for scrubbed captures and decompiled app sources), and delegates blocking pushes to `main` to GitHub branch protection rather than the agent hook.
+- **Why:** Maintaining parallel Claude Code configuration adds duplication for a tool not used here; agents need to read scrubbed captures and decompiled sources while `.gitignore` and repo-hygiene tests keep them out of git; GitHub branch protection enforces `main` push restrictions reliably across every client.
+- **Source:** [2026-12-02 hub review alignment spec](superpowers/specs/2026-12-02-hub-review-alignment-design.md)
+- Differs from the hub: P-SEC-6 (as of hub practice dated 2026-11-21)
+- Differs from the hub: P-DOCS-1 (as of hub practice dated 2026-11-21)
+- Differs from the hub: P-WOW-4 (as of hub practice dated 2026-11-21)
+- Differs from the hub: P-AGENT-1 (as of hub practice dated 2026-11-21)
+- Differs from the hub: P-AGENT-2 (as of hub practice dated 2026-11-21)
+
+### D6: Keep custom HACS release pipeline
+- **Date:** 2026-12-02 · **Status:** active
+- **Decision:** Keep the repo's custom HACS release check and zip release pipeline instead of adopting `release-please`.
+- **Why:** The existing workflow validates release PR titles, manifest version bumps, and changelog entries, and builds the HACS integration archive with the bundled Coop API client without migrating to a second release tool.
+- **Source:** [2026-12-02 hub review alignment spec](superpowers/specs/2026-12-02-hub-review-alignment-design.md) and [`releasing.md`](releasing.md)
+- Differs from the hub: P-CI-11 (as of hub practice dated 2026-11-16)
+- Differs from the hub: P-CI-12 (as of hub practice dated 2026-11-16)

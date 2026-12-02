@@ -7,8 +7,8 @@ API, so this repo also holds a Coop API client built on the app's own API, as th
 app is seen to use it. For the owner's own Home Assistant, with the owner's own
 Coop login; not for other Coop members ([decisions](docs/decisions.md)).
 
-What it is for: [requirements](docs/requirements.md). The design:
-`docs/superpowers/specs/`. The rules every change follows: [`AGENTS.md`](AGENTS.md).
+What it is for: [requirements](docs/requirements.md). Documentation map:
+[`docs/README.md`](docs/README.md). The rules every change follows: [`AGENTS.md`](AGENTS.md).
 
 ## Status
 
