@@ -29,14 +29,14 @@ The rules in [`AGENTS.md`](../AGENTS.md#non-negotiable-rules) and:
 - Never reads `.env`, dev credentials, or Home Assistant storage files from an agent session.
 - Never sends a request to Coop during an offline test run or without a fresh ask from the owner.
 - Never commits raw captures, tokens, member identifiers, or household list items.
-- Never adds a path to delete items or clear bought items from the shared list ([`decisions.md`](decisions.md)).
+- Never adds a path to delete items or clear Indkøbte varer from the shared list ([`decisions.md`](decisions.md)).
 
 ## What keeps it so
 
 | Check | Runs | Catches |
 | --- | --- | --- |
 | Agent pre-tool guard | Before agent file reads and shell commands | Agent reads of secret files and git hook bypass flags |
-| gitleaks | Pre-commit locally, CI on PRs and pushes to `main` | Secrets in staged changes, PRs, and commits |
+| gitleaks | Pre-commit locally, CI on PRs and pushes to `main`, and the whole history every Monday | Secrets in staged changes, PRs, commits, and older history under newer rules |
 | ruff security rules (S) | Pre-commit and CI | Shell injection, weak crypto, and hardcoded credentials in Python |
 | zizmor and actionlint | Pre-commit, CI, and zizmor online every Monday | Unsafe GitHub Actions triggers, overly wide permissions, unpinned or vulnerable actions |
 | SHA pins | Workflow files and pre-commit hook configuration | An action or hook moved under a mutable tag |

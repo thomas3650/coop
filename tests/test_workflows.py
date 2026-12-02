@@ -233,6 +233,9 @@ def test_pre_commit_workflow() -> None:
 def test_gitleaks_workflow_pins_version_timeout_and_concurrency() -> None:
     """gitleaks.yml pins GITLEAKS_VERSION to match the gitleaks/gitleaks hook in .pre-commit-config.yaml."""
     workflow = _load("gitleaks.yml")
+    on = _on(workflow)
+    assert on.get("schedule"), "gitleaks.yml must have a weekly schedule trigger"
+    assert "workflow_dispatch" in on
     assert (
         workflow["concurrency"]["cancel-in-progress"]
         == "${{ github.event_name == 'pull_request' }}"
