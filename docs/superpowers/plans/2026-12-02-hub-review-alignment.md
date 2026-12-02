@@ -179,14 +179,14 @@
 - Delete: `.agents/skills/talking-to-home-assistant/SKILL.md`, `.agents/skills/examining-coop-endpoints/SKILL.md`
 - Modify: `AGENTS.md`, `docs/README.md`, `docs/way-of-working.md`
 
-- [ ] **Step 1: Create `implementer.md`, `task-reviewer.md`, `full-reviewer.md` under `.agents/agents/`**
+- [x] **Step 1: Create `implementer.md`, `task-reviewer.md`, `full-reviewer.md` under `.agents/agents/`**
   - All pinned to `model: gemini-4-neon-medium`, `subagent: true`, `mainAgent: false`, reviewers read-only (`tools: [read_file, run_command]`), preserving Coop's account-lock invariants and mutation-testing checks.
   - Remove `coop-implementer.md` and `coop-reviewer.md`.
-- [ ] **Step 2: Create `docs/skills/talking-to-home-assistant.md` and `docs/skills/examining-endpoints.md`**
+- [x] **Step 2: Create `docs/skills/talking-to-home-assistant.md` and `docs/skills/examining-endpoints.md`**
   - Migrate every Coop-specific rule (never delete items / never clear Indkøbte varer, one Coop session at a time, dev HA at `localhost:8123`, Coop API capture/static-read rules) into the hub's facts-file format, obeying `R-REPO-4`.
   - Delete `.agents/skills/talking-to-home-assistant/` and `.agents/skills/examining-coop-endpoints/` (keep `.agents/skills/writing-coop-docs/`).
   - Update `AGENTS.md`, `docs/README.md`, and `docs/way-of-working.md` references.
-- [ ] **Step 3: Run full gate suite**
+- [x] **Step 3: Run full gate suite**
   - Run: `git add -A && ./scripts/check`
   - Expected: PASS (zero broken links, zero code names in `docs/`, all tests green).
-- [ ] **Step 4: Commit, push, open PR 3 (`Closes #20`), wait for CI, squash-merge**
+- [x] **Step 4: Commit, push, open PR 3 (`Closes #20`), wait for CI, squash-merge**

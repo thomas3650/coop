@@ -57,8 +57,8 @@ and a ready PR. No spec, no plan.
 ## 5. Agents and reviews
 
 - **Implementation goes to subagents** by default. A small task is done in the main session.
-- **Project agents:** Antigravity agents under `.agents/agents/` carry this repo's rules and pin their own model. Dispatch them instead of a generic subagent, and never pass a `model` override.
-- **Documentation skill:** invoke the `writing-coop-docs` skill before editing any doc in this repo.
+- **Project agents:** Antigravity subagents under `.agents/agents/` (`implementer`, `task-reviewer`, `full-reviewer`) carry this repo's rules and pin their own model. Dispatch them instead of a generic subagent, and never pass a `model` override.
+- **Skills:** invoke `writing-coop-docs` before editing any doc in this repo. For Home Assistant MCP calls and Coop endpoint investigation, use the shared `talking-to-home-assistant` and `examining-endpoints` skills together with this repo's facts in [`skills/talking-to-home-assistant.md`](skills/talking-to-home-assistant.md) and [`skills/examining-endpoints.md`](skills/examining-endpoints.md).
 - **A reviewer only reads** the code and the diff. It runs nothing: no tests, no probes, no temporary copies. The main session runs the tests and the checks once per round.
 - **When the reviewer says the code is ready, the fix rounds stop.** A live test that is still needed becomes an issue, not another round.
 

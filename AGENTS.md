@@ -17,7 +17,7 @@ do, and for whom: [`docs/requirements.md`](docs/requirements.md).
 - `tests/` — offline test suite (tests marked `live` are deselected by default)
 - `docs/` — the docs; the map is [`docs/README.md`](docs/README.md), the parts and borders are [`docs/architecture.md`](docs/architecture.md)
 - `.github/` — CI, release workflows, Dependabot
-- `.agents/` — Antigravity hooks, subagents, and project skills
+- `.agents/` — Antigravity hooks, subagents (`implementer`, `task-reviewer`, `full-reviewer`), and project skills
 
 ## Commands
 
