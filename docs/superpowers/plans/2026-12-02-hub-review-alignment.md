@@ -42,7 +42,7 @@
 **Interfaces:**
 - Produces: `.agents/hooks/guard.py` exporting `evaluate(payload: dict[str, Any]) -> dict[str, str]` returning `{"decision": "allow"}` or `{"decision": "deny", "reason": str}`, and CLI `main() -> int` reading JSON from stdin.
 
-- [ ] **Step 1: Write failing tests in `tests/test_agent_guard.py` and extend `tests/test_repo_hygiene.py`**
+- [x] **Step 1: Write failing tests in `tests/test_agent_guard.py` and extend `tests/test_repo_hygiene.py`**
   - Add `local/x.txt` and `captures/x.flows` to `tests/test_repo_hygiene.py`.
   - In `tests/test_agent_guard.py`, test `evaluate(...)`:
     - Denies `read_file`/`view_file` on `.env`, `.env.local`, `config/.dev-credentials`, `config/.storage/core.config_entries`, and symlinked/relative traversal to `.env`.
@@ -50,17 +50,17 @@
     - Denies `run_command` with `git commit --no-verify -m x`, `git commit -nm x`, `git push --no-verify`, `SKIP=gitleaks git commit -m x`, `git -c core.hooksPath=/dev/null commit -m x`, and chained `echo ok && SKIP=a git commit -m x`.
     - Allows `run_command` with `git commit -m x`, `git push origin feat`, `git push origin main`, and `uv run pytest`.
     - Verifies `.agents/hooks.json` parses as JSON and invokes `python3 ./hooks/guard.py` on `run_command|read_file|view_file`.
-- [ ] **Step 2: Run tests to verify failure**
+- [x] **Step 2: Run tests to verify failure**
   - Run: `uv run pytest tests/test_agent_guard.py tests/test_repo_hygiene.py -v`
   - Expected: FAIL (`guard.py` missing, `local/` and `captures/` not gitignored).
-- [ ] **Step 3: Implement `.agents/hooks.json`, `.agents/hooks/guard.py`, and update `.gitignore`**
+- [x] **Step 3: Implement `.agents/hooks.json`, `.agents/hooks/guard.py`, and update `.gitignore`**
   - Add `local/` and `captures/` to `.gitignore`.
   - Implement `.agents/hooks/guard.py` adapted from `repo-standards` (`ab4e6d414aa7`): remove `check_git_push`'s `main` branch denial (keep `--no-verify` denial) and replace `FORBIDDEN_DIRS` with `.env*` (except `.env.example`), `config/.dev-credentials`, and `config/.storage/`.
   - Add `.agents/hooks.json`.
-- [ ] **Step 4: Run tests to verify pass**
+- [x] **Step 4: Run tests to verify pass**
   - Run: `uv run pytest tests/test_agent_guard.py tests/test_repo_hygiene.py -v`
   - Expected: PASS.
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   - `git commit -m "chore: add Antigravity pre-tool guard hook and gitignore coverage"`
 
 ### Task 2: Layer 2 — Pre-Commit Config & CI Workflow
@@ -74,15 +74,15 @@
 - Produces: workflow `pre-commit` with single job `pre-commit` running on `push` (`main`) and `pull_request`, with `timeout-minutes` and PR-only `concurrency`.
 - Pins `gitleaks` at `v8.30.1` in both `.pre-commit-config.yaml` and `gitleaks.yml` (`GITLEAKS_VERSION: 8.30.1`).
 
-- [ ] **Step 1: Add `.pre-commit-config.yaml` from `repo-standards` (`ab4e6d414aa7`)**
+- [x] **Step 1: Add `.pre-commit-config.yaml` from `repo-standards` (`ab4e6d414aa7`)**
   - Include `pre-commit-hooks` (`no-commit-to-branch --branch main`, `check-yaml`, `check-json`, `check-toml`, `end-of-file-fixer`, `trailing-whitespace`, `detect-private-key`, `check-added-large-files --enforce-all` excluding `^uv\.lock$`), `gitleaks` (`v8.30.1`), `actionlint` (with `shellcheck-py==0.11.0.1`), `zizmor` (`--no-progress --offline`), and `ruff-check --select S` (allowing `S101` in tests). Omit `no-push-to-main` (delegated to branch protection).
-- [ ] **Step 2: Add `.github/workflows/pre-commit.yml` and align `gitleaks.yml` version**
+- [x] **Step 2: Add `.github/workflows/pre-commit.yml` and align `gitleaks.yml` version**
   - `pre-commit.yml`: `name: pre-commit`, `permissions: { contents: read }`, PR-only `concurrency`, single job `pre-commit` with `timeout-minutes: 10`, SHA-pinned actions, `persist-credentials: false`, running `pre-commit run --all-files`.
   - Update `gitleaks.yml` to pin `GITLEAKS_VERSION: 8.30.1`, add `timeout-minutes: 10`, and PR-only `concurrency`.
-- [ ] **Step 3: Verify YAML and hooks**
+- [x] **Step 3: Verify YAML and hooks**
   - Run: `uv run actionlint && uv run zizmor --offline .github/workflows`
   - Expected: 0 errors.
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
   - `git commit -m "ci: add pre-commit hooks and pre-commit workflow"`
 
 ### Task 3: Layer 3 — `scripts/check`, `scripts/check_links.py`, `check.yml`, Workflow Tests, Weekly Security, Dependabot & Security Docs
@@ -104,16 +104,16 @@
 **Interfaces:**
 - Produces: `scripts/check` (exit 0 iff `ruff check`, `ruff format --check`, `mypy`, `pytest`, `scripts/check_links.py` all pass); `REQUIRED_WORKFLOWS = ("check", "pre-commit", "gitleaks", "hacs", "hassfest")`.
 
-- [ ] **Step 1: Write failing tests in `tests/test_workflows.py` and `tests/test_check_links.py`**
+- [x] **Step 1: Write failing tests in `tests/test_workflows.py` and `tests/test_check_links.py`**
   - In `tests/test_workflows.py`, add assertions:
     - Every job in every workflow has `timeout-minutes` (`P-CI-4`).
     - Every workflow with `pull_request` trigger has a `concurrency` block with `cancel-in-progress` set to cancel PR runs only (`P-CI-5`).
     - `gitleaks.yml` sets `GITLEAKS_VERSION` matching the `gitleaks` `# frozen: v...` version in `.pre-commit-config.yaml` (`P-SEC-1`).
   - In `tests/test_check_links.py`, test `check_links.py` catches broken `[text](target#anchor)` and broken `@[text](target)` / `@path` includes, and passes on valid ones.
-- [ ] **Step 2: Run tests to verify failure**
+- [x] **Step 2: Run tests to verify failure**
   - Run: `uv run pytest tests/test_workflows.py tests/test_check_links.py -v`
   - Expected: FAIL.
-- [ ] **Step 3: Implement `scripts/check`, `scripts/check_links.py`, workflows, Dependabot, `SECURITY.md`, and `docs/security.md`**
+- [x] **Step 3: Implement `scripts/check`, `scripts/check_links.py`, workflows, Dependabot, `SECURITY.md`, and `docs/security.md`**
   - Write `scripts/check_links.py` (supporting Markdown links, anchors, and `@[...](...)` / `@path` includes across `AGENTS.md`, `README.md`, `docs/`, `.agents/skills/`, skipping `docs/superpowers/`, `docs/research/`, `docs/archive/`).
   - Write executable `scripts/check`.
   - Replace `lint.yml` + `tests.yml` with `check.yml` (`name: check`, job `check`, `timeout-minutes: 15`, PR-only `concurrency`).
@@ -123,10 +123,10 @@
   - Replace `renovate.json` with `.github/dependabot.yml` (`github-actions`, `pre-commit`, `uv`, monthly, `cooldown: { default-days: 7 }`).
   - Add `SECURITY.md` and `docs/security.md` (obeying `R-REPO-4`, zero code names).
   - Update `check_doc_links.py` references in `README.md`, `AGENTS.md`, `.agents/skills/writing-coop-docs/SKILL.md`, and `.agents/agents/coop-implementer.md`.
-- [ ] **Step 4: Run full gate suite**
+- [x] **Step 4: Run full gate suite**
   - Run: `./scripts/check && uv run actionlint && uv run zizmor --offline .github/workflows`
   - Expected: PASS (all tests, ruff, mypy, check_links, actionlint, zizmor green).
-- [ ] **Step 5: Commit, push, open PR 1, wait for CI, squash-merge**
+- [x] **Step 5: Commit, push, open PR 1, wait for CI, squash-merge**
 
 ---
 
