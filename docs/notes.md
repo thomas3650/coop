@@ -11,7 +11,7 @@ Things that expire. Update the row when you renew.
 
 | What | Expires | How to renew |
 | --- | --- | --- |
-| Interaction limit (collaborators only) | Not set | `gh api -X PUT repos/thomas3650/coop/interaction-limits -f limit=collaborators_only -f expiry=six_months`; check with `gh api repos/thomas3650/coop/interaction-limits` |
+| Interaction limit (collaborators only) | 2027-06-02 | `gh api -X PUT repos/thomas3650/coop/interaction-limits -f limit=collaborators_only -f expiry=six_months`; check with `gh api repos/thomas3650/coop/interaction-limits` |
 
 ## Entries
 
@@ -22,3 +22,4 @@ said with **(owner)**: it outweighs what a session found out.
 - 2026-10-20 **(owner)**: The owner approves each spec.
 - 2026-10-20 **(owner)**: The agent asks the owner to approve each plan before it is executed.
 - 2026-10-20 **(owner)**: Implementation goes to subagents by default; a small task is done natively.
+- 2026-12-02 **(owner)**: The project must also expose an MCP server for the shared list; whether Home Assistant runs as a single custom integration or an HA App paired with a thin custom integration stays open to be decided before Home Assistant work starts ([#27](https://github.com/thomas3650/coop/issues/27)).
