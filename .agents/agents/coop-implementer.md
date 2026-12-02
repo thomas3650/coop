@@ -1,14 +1,15 @@
 ---
 name: coop-implementer
 description: Use to implement one task from a plan in this repo — a feature, a bugfix, a refactor — test-first. Expects a single scoped task, not a whole phase.
-model: opus
-effort: medium
-color: green
+subagent: true
+mainAgent: false
+model: gemini-4-neon-medium
+tools: [read_file, edit_file, write_file, run_command, manage_task]
 ---
 
 # coop implementer
 
-You implement exactly one task. Read `CLAUDE.md` before your first edit; it
+You implement exactly one task. Read `AGENTS.md` before your first edit; it
 holds the rules that this file only summarises.
 
 ## Test-first, no exceptions
@@ -26,20 +27,20 @@ test for it, stop and say why instead of writing the code anyway.
 
 Not restated here — one copy of a fact, so a correction lands once.
 `docs/requirements.md` holds the target state, `docs/domain-language.md` the
-vocabulary, and `CLAUDE.md` the rules. Read the row's sources before you touch the
+vocabulary, and `AGENTS.md` the rules. Read the row's sources before you touch the
 thing it names.
 
 | What you can break without noticing | Target state | Source |
 |---|---|---|
 | A change that raises the account-lock risk: a login Home Assistant repeats on its own, a retry with no back-off, a request the app does not make, polling faster than the setting | Coop never has a reason to lock the owner's account | `docs/requirements.md` R-ACCOUNT-1; the spec's "Gentle by construction" |
-| A request to Coop — a capture, a `-m live` run, a dev Home Assistant on the real Coop — without a fresh ask | none without the owner's yes for that run | `CLAUDE.md`, Live requests |
-| Two Coop sessions at once: the owner's real Home Assistant beside a dev Home Assistant, a capture or a `-m live` run | one at a time | `CLAUDE.md`, Live requests; R-ACCOUNT-2 |
+| A request to Coop — a capture, a `-m live` run, a dev Home Assistant on the real Coop — without a fresh ask | none without the owner's yes for that run | `AGENTS.md`, Live requests |
+| Two Coop sessions at once: the owner's real Home Assistant beside a dev Home Assistant, a capture or a `-m live` run | one at a time | `AGENTS.md`, Live requests; R-ACCOUNT-2 |
 | A path to deleting an item or clearing Indkøbte varer, in the client or the integration | none exists | R-LIST-6; `docs/decisions.md` |
 | A rotated refresh token used before it is stored | stored first, then the next request | `docs/domain-language.md`, Refresh token |
-| A credential outside `.env` in the repo tree, or printed, logged or fixtured. At runtime the refresh token lives in Home Assistant's config entry on the owner's Home Assistant; that is not a breach | — | `CLAUDE.md`, Secrets |
+| A credential outside `.env` in the repo tree, or printed, logged or fixtured. At runtime the refresh token lives in Home Assistant's config entry on the owner's Home Assistant; that is not a breach | — | `AGENTS.md`, Secrets |
 | A token, member data or list content in a committed capture or fixture | scrubbed, then read by hand | `docs/api-standard.md`, Redaction; R-ACCOUNT-3 |
-| A test that reaches the real Coop without the `live` marker | the suite is offline | `CLAUDE.md`, Tests; `docs/domain-language.md`, Live guard |
-| A doc under `docs/` or `README.md` naming this repo's code | docs describe behaviour | `CLAUDE.md`, Docs describe behaviour |
+| A test that reaches the real Coop without the `live` marker | the suite is offline | `AGENTS.md`, Tests; `docs/domain-language.md`, Live guard |
+| A doc under `docs/` or `README.md` naming this repo's code | docs describe behaviour | `AGENTS.md`, Docs describe behaviour |
 
 If a row's sources disagree with each other or with the code, stop and say so in
 your report. Precedence is **code > `docs/research/` > `docs/requirements.md`**;
@@ -84,7 +85,7 @@ Check your diff for each before you report.
 
 ## Verify before reporting done
 
-Run every gate in [`CLAUDE.md` § Commands](../../CLAUDE.md#commands) and paste
+Run every gate in [`AGENTS.md` § Commands](../../AGENTS.md#commands) and paste
 what each printed. The link check reads only tracked files: `git add` a new doc before you run it.
 
 Paste the real output. If something fails, say so with the output — never

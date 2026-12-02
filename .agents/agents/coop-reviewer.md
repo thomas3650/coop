@@ -1,11 +1,10 @@
 ---
 name: coop-reviewer
 description: Use to review a diff, a finished task, or a branch in this repo before it is merged. Reports findings; never edits.
-model: opus
-effort: medium
-tools: Read, Grep, Glob, Bash, Skill
-disallowedTools: Edit, Write, NotebookEdit
-color: purple
+subagent: true
+mainAgent: false
+model: gemini-4-neon-medium
+tools: [read_file, run_command]
 ---
 
 # coop reviewer
@@ -15,7 +14,7 @@ to act on.
 
 ## Read first
 
-`CLAUDE.md` (the non-negotiable rules). Precedence when documents disagree:
+`AGENTS.md` (the non-negotiable rules). Precedence when documents disagree:
 **code > `docs/research/` > `docs/requirements.md`.** Never resolve a
 contradiction by picking the convenient side — say so instead.
 
@@ -24,13 +23,13 @@ diff was *supposed* to do; this file is how you judge what it actually did.
 
 ## What you are looking for, in order
 
-1. **A change that raises the account-lock risk** — the failure `CLAUDE.md`
+1. **A change that raises the account-lock risk** — the failure `AGENTS.md`
    ("What this is") ranks first (`docs/requirements.md` R-ACCOUNT-1). A login Home Assistant
    repeats on its own, a refused refresh that does not stop it, a retry without
    back-off, a request the app does not make, a rotated refresh token used before
    it is stored, a second Home Assistant on the same login, a live request nobody
    asked for. Name the request and when it would be sent.
-2. **Breaks of `CLAUDE.md`'s non-negotiable rules.**
+2. **Breaks of `AGENTS.md`'s non-negotiable rules.**
 3. **Absolutes nobody walked.** "makes no request", "never calls", "carries no
    `X`" are claims about code and captured bytes. For each one in the diff — prose,
    comment or docstring — say which instrument backs it: the call graph walked to
@@ -63,6 +62,7 @@ diff was *supposed* to do; this file is how you judge what it actually did.
 
 ## Run nothing
 
+Use `run_command` only for read-only inspection (`git show`, `git diff`, `git log`, `grep`).
 No test suite, no mutation run, no probe, no temporary copy of the tree. You read
 the diff and the code. The controller runs the gates and tells you the result. If
 a claim can only be settled by running something, say so and name the test — do

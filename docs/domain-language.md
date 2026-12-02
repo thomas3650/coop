@@ -26,7 +26,7 @@ What the Coop app does is inferred from app 26.12.0 until a capture measures it
 
 | Term | Danish | Definition | Not to be confused with |
 |---|---|---|---|
-| <a id="dl-real-ha"></a>**The owner's real Home Assistant** | — | The Home Assistant the owner's family uses at home. Reached from here through the Home Assistant MCP tools only. | Not the **dev Home Assistant**, a disposable one on the Mac at `http://localhost:8123`. When either may hold the Coop login: [`CLAUDE.md`, Live requests](../CLAUDE.md#live-requests). |
+| <a id="dl-real-ha"></a>**The owner's real Home Assistant** | — | The Home Assistant the owner's family uses at home. Reached from here through the Home Assistant MCP tools only. | Not the **dev Home Assistant**, a disposable one on the Mac at `http://localhost:8123`. When either may hold the Coop login: [`AGENTS.md`, Live requests](../AGENTS.md#live-requests). |
 | <a id="dl-capture"></a>**The capture** | — | A supervised session recording the Coop app's own traffic on an emulator, used normally ([`reverse-engineering.md`](reverse-engineering.md)). | Not a probe: nothing in it is sent by hand. |
 | <a id="dl-scrubber"></a>**The scrubber** | — | What every capture goes through before anything derived from it is committed; it masks what [the redaction list](api-standard.md#redaction) names. | Not proof of safety on its own — the result is still read by hand. |
 | <a id="dl-live-marker"></a>**`live` marker** | — | The pytest marker on a test that reaches the real Coop with the owner's credentials. A plain `uv run pytest` deselects it; a `-m live` run needs a fresh ask. | Not "slow" or "integration": the marker means a real request to Coop. |

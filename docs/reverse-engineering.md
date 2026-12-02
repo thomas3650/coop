@@ -23,7 +23,7 @@ install and the mechanics. What follows is only what Coop does differently.
 ## Only what the app does
 
 The capture records the app used normally and nothing more; the rule, and what
-it rules out, is [`CLAUDE.md`, Live requests](../CLAUDE.md#live-requests). The
+it rules out, is [`AGENTS.md`, Live requests](../AGENTS.md#live-requests). The
 questions the capture must answer are in the
 [spec](superpowers/specs/2026-10-20-coop-shopping-list-design.md#2-the-capture--the-gono-go-gate).
 
@@ -31,7 +31,7 @@ questions the capture must answer are in the
 
 | Step | Who |
 |---|---|
-| Meet the one-session precondition of [`CLAUDE.md`, Live requests](../CLAUDE.md#live-requests): the integration on the owner's real Home Assistant stopped, if it is running | the owner, or the agent on the owner's yes |
+| Meet the one-session precondition of [`AGENTS.md`, Live requests](../AGENTS.md#live-requests): the integration on the owner's real Home Assistant stopped, if it is running | the owner, or the agent on the owner's yes |
 | Type the Coop login on the emulator; nothing automates it | the owner |
 | Add one item of the owner's own, mark it as shopped, put it back — nothing else | the owner |
 | Check that the phone is still logged in | the owner |

@@ -7,7 +7,7 @@ adapted from the owner's `nota_music_provider` repo, with its loan cost replaced
 this project's three cost answers.
 
 An entry describes the Coop API **as observed** — never the code in this repo that
-calls it ([`CLAUDE.md`](../CLAUDE.md), Docs describe behaviour). Every section of
+calls it ([`AGENTS.md`](../AGENTS.md), Docs describe behaviour). Every section of
 the template is present; write `none` where one does not apply, so an omission is
 always visible. Keep each code span on one line.
 
@@ -52,7 +52,7 @@ repo's code) — three separate claims, each **measured** or **inferred**.
 | Parameters | Every path, query and body parameter seen. `Required` is `yes`, `no` (seen sent without it) or `unknown` (the app always sends it). Headers every call carries are stated once at the top of `docs/api.md`, not per entry. |
 | Response | **Real captured JSON**, scrubbed, long arrays trimmed to one or two items with the real shape stated. Never written from memory, from the decompiled app or from a fixture; an entry with no capture says `none captured`. |
 | Cost & mutation | Carries the `A-<AREA>-<n>` anchor so other docs can cite it. Cost, mutation and who-else-calls are **three separate questions**: a GET is not proof that nothing changed, and a call that reads only can still be part of a pattern that looks unlike the app. |
-| Errors | Endpoint-specific statuses and bodies, as the normal session showed them; none is provoked on purpose ([`CLAUDE.md`](../CLAUDE.md), Live requests). |
+| Errors | Endpoint-specific statuses and bodies, as the normal session showed them; none is provoked on purpose ([`AGENTS.md`](../AGENTS.md), Live requests). |
 | Notes | Caveats, extra headers, open points. When an entry answers an item in `docs/api.md`'s **Unknowns**, delete that item. |
 
 The decompiled app is cited as `inferred from app 26.12.0` (or the version read),

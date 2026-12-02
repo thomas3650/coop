@@ -8,7 +8,7 @@ app is seen to use it. For the owner's own Home Assistant, with the owner's own
 Coop login; not for other Coop members ([decisions](docs/decisions.md)).
 
 What it is for: [requirements](docs/requirements.md). The design:
-`docs/superpowers/specs/`. The rules every change follows: [`CLAUDE.md`](CLAUDE.md).
+`docs/superpowers/specs/`. The rules every change follows: [`AGENTS.md`](AGENTS.md).
 
 ## Status
 
@@ -23,7 +23,7 @@ Python at the floor `pyproject.toml` sets, and `uv`:
 uv sync
 ```
 
-Where credentials live: [`CLAUDE.md`](CLAUDE.md), Secrets. `.gitignore` covers
+Where credentials live: [`AGENTS.md`](AGENTS.md), Secrets. `.gitignore` covers
 `.env`.
 
 ## Commands

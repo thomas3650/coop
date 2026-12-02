@@ -6,7 +6,7 @@ description: Use when you are unsure how a Coop endpoint behaves, what it return
 # Examining Coop endpoints
 
 The Coop API is undocumented, and this project runs on **the owner's own Coop
-login**, and Coop locking that account is the failure `CLAUDE.md` ("What this
+login**, and Coop locking that account is the failure `AGENTS.md` ("What this
 is") ranks first. Every question here has a cheap answer and
 an expensive one. Take the cheap one first.
 
@@ -29,7 +29,7 @@ decompiled app, or this repo's code, never overrules a measured capture
 
 The routes onto it, the fresh ask each one needs, the one-session-at-a-time
 precondition and the "only what the app does" rule for a capture are
-[`CLAUDE.md`, Live requests](../../../CLAUDE.md#live-requests). The capture rig is
+[`AGENTS.md`, Live requests](../../../AGENTS.md#live-requests). The capture rig is
 `docs/reverse-engineering.md`.
 
 Before any of them:
@@ -38,7 +38,7 @@ Before any of them:
    answered there.
 2. **Ask the owner.** Say what you would send, how many requests, and which of
    them is part of a login.
-3. **Meet the one-session precondition** in `CLAUDE.md`, Live requests; the
+3. **Meet the one-session precondition** in `AGENTS.md`, Live requests; the
    `talking-to-home-assistant` skill stops the integration on the owner's real
    Home Assistant, on the owner's yes.
 

@@ -1,4 +1,4 @@
-# CLAUDE.md — coop
+# AGENTS.md — coop
 
 ## What this is
 
@@ -74,7 +74,7 @@ the Coop app talks to, the remote configuration host included.
   `docs/superpowers/` and `docs/research/`
   ([spec](docs/superpowers/specs/2026-10-20-coop-shopping-list-design.md#docs)).
   `tests/test_docs_name_no_code.py` enforces it over `docs/` and `README.md`;
-  `CLAUDE.md` and `.claude/` may name scripts
+  `AGENTS.md` and `.agents/` may name scripts
   ([R-REPO-4](docs/requirements.md#r-repo-4)).
 
 ## How to work here
@@ -93,8 +93,8 @@ the Coop app talks to, the remote configuration host included.
 
 ### Keeping state
 
-- **Do not use Claude's auto-memory directory.** Anything that must outlive a
-  session belongs in this repo: a rule in `CLAUDE.md`, a skill or an agent file, a
+- **Do not use agent auto-memory.** Anything that must outlive a
+  session belongs in this repo: a rule in `AGENTS.md`, a skill or an agent file, a
   fact in `docs/`, or code — and what fits none of those, a row in
   `docs/memory.md`. An auto-memory file is invisible to the owner and to every
   other agent.
@@ -104,7 +104,7 @@ the Coop app talks to, the remote configuration host included.
 
 ### Subagents
 
-`.claude/agents/` holds two: **`coop-implementer`** (one scoped task,
+`.agents/agents/` holds two: **`coop-implementer`** (one scoped task,
 test-first) and **`coop-reviewer`** (read-only, findings only). Each carries
 this project's rules; a `general-purpose` agent does not.
 
@@ -115,7 +115,7 @@ where most doc edits actually happen.
 So when a superpowers template says `Subagent (general-purpose)` — the
 implementer, task-reviewer and re-review prompts of
 `superpowers:subagent-driven-development` — dispatch the matching agent from
-`.claude/agents/` instead, keeping the skill's task brief and review-package
+`.agents/agents/` instead, keeping the skill's task brief and review-package
 structure. Do not pass a `model` override: each agent pins its own, and an
 override silently replaces it.
 
@@ -135,7 +135,7 @@ there — a concept that lives only in code is how the two vocabularies drift ap
 ### Comments, docstrings and doc prose
 
 Applies to every word this project writes about itself — comments and
-docstrings, commit messages, and the Markdown in `CLAUDE.md`, `README.md` and
+docstrings, commit messages, and the Markdown in `AGENTS.md`, `README.md` and
 `docs/`.
 
 - **State what is true now.** Never narrate a document's own edit history: no
