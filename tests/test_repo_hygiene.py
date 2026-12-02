@@ -13,6 +13,8 @@ _ROOT = Path(__file__).resolve().parents[1]
     [
         ".env",
         ".captures/x.flows",
+        "captures/x.flows",
+        "local/x.txt",
         "config/configuration.yaml",
         "base.apk",
         "x.xapk",
