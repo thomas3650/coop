@@ -139,8 +139,12 @@ silently with `id_token_hint` (inferred from app 26.12.0).
 **Notes** — the login page's own call is `POST api/web/v1/session/auth-redirect`
 with `{memberId, emailOrPhone, hasLoginHint}`, answered with `{redirectTo}`, the
 next page. The app's start page also offers login by member number; that path was
-not captured. MitID opens in a browser tab, not the web view (measured
-2026-12-05, app 26.12.0).
+not captured. MitID opens in a browser tab, not the web view, and the login hands
+back to the app twice through addresses the app catches: `https://app.coop.dk/mitid-authentication`
+to open MitID, and `coop-member://callback/mitid-result` to finish, whose `returnUrl` is this
+request again with a `login_verifier` (measured 2026-12-05, app 26.12.0;
+[the steps](research/2026-12-05-first-capture.md#how-the-login-hands-back-from-mitid)). What a desktop
+browser does at either address is not known.
 
 ## POST oauth2/token
 
@@ -418,3 +422,6 @@ Each is open until a capture answers it; an answered item is deleted.
 5. Which calls the app's widget makes when it polls, and how often.
 6. Whether a free-text add sends `suggestionId` or `categoryId`.
 7. What the login by member number asks for.
+8. What a desktop browser does at `https://app.coop.dk/mitid-authentication` and at the
+   `coop-member://` hand-back, and whether opening the hand-back's `returnUrl` in that same browser
+   finishes the login.
