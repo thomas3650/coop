@@ -28,8 +28,14 @@ restated here.
 
 ## Setup
 
-- <a id="r-setup-1"></a>**R-SETUP-1** As the owner, the integration uses my own Coop login, set up through a [one-time browser login](domain-language.md#dl-one-time-browser-login), so setup asks nothing of my phone and Home Assistant does not log in again on its own.
+- <a id="r-setup-1"></a>**R-SETUP-1** As the owner, the integration uses my own Coop login, set up through a [one-time browser login](domain-language.md#dl-one-time-browser-login) that I approve with MitID on my phone, and Home Assistant does not log in again on its own: only a re-login I start after a refused refresh asks for my phone again.
 - <a id="r-setup-2"></a>**R-SETUP-2** As the owner, I install the integration as a HACS custom repository on my Home Assistant, so it updates the way my other custom integrations do.
+
+## Agents
+
+- <a id="r-mcp-1"></a>**R-MCP-1** As the owner, an agent I connect — an App inside my Home Assistant, a terminal on my own machine, or Claude in the cloud — reads the shared list, adds an item, marks one as shopped, puts one back and refreshes through an MCP server on my Home Assistant, on the same Coop login and the same list as the dashboard, so I can hand the shopping list to an agent.
+- <a id="r-mcp-2"></a>**R-MCP-2** As the owner, an agent's token for the MCP server reaches the shared list and nothing else in my house, and I can replace or remove it, so a leaked token costs at most the shopping list.
+- <a id="r-mcp-3"></a>**R-MCP-3** As the owner, no agent can make Home Assistant call Coop more often than a person would, nor delete an item or clear Indkøbte varer, so a looping or confused agent cannot get my account locked or lose what the family wrote.
 
 ## The account
 
