@@ -23,3 +23,4 @@ said with **(owner)**: it outweighs what a session found out.
 - 2026-10-20 **(owner)**: The agent asks the owner to approve each plan before it is executed.
 - 2026-10-20 **(owner)**: Implementation goes to subagents by default; a small task is done natively.
 - 2026-12-02 **(owner)**: The project must also expose an MCP server for the shared list; whether Home Assistant runs as a single custom integration or an HA App paired with a thin custom integration stays open to be decided before Home Assistant work starts ([#27](https://github.com/thomas3650/coop/issues/27)).
+- 2026-12-05 **(owner)**: MVP first: try the real endpoint with an untested spike before building; once it works, add the tests and refine the code. Saves building what does not work ([#25](https://github.com/thomas3650/coop/issues/25)).

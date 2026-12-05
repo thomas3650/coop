@@ -67,7 +67,7 @@ Approving this plan approves these.
 | `BadRedirectAddress` | The pasted address is not the redirect URI, its `state` does not match, it carries an `error`, or Coop refused its code |
 | `RemoteConfiguration` | Parsed: the authorize and token endpoints, client id, redirect URI, the shopping list's base URL, and every audience and scope the app asks for |
 | `async fetch_remote_configuration(http, url=DEFAULT_URL) -> RemoteConfiguration` | Once per start, with `X-ActionName: AppConfiguration`, no token |
-| `new_installation_id() -> str` | A random UUID, made once at setup and stored by the caller; never the phone's |
+| `new_installation_id() -> str` | 22 random letters and digits, the captured shape; made once at setup and stored by the caller; never the phone's |
 | `LoginRequest` | One login attempt: the `url` to open, plus the `state`, `nonce` and PKCE verifier needed to finish it |
 | `begin_login(config, installation_id) -> LoginRequest` | Builds the authorize URL with the captured parameters, S256 PKCE, a 12-character `state` and a `nonce` |
 | `Tokens` | `access_token`, `refresh_token`, `expires_at` |
@@ -92,6 +92,18 @@ the owner scanned and approved with the MitID app on their phone. What a desktop
 hand-back addresses is [Unknown 8](../../api.md#unknowns); Task 6 finds out. The browser only ever opens the addresses the app's own web view and tab opened.
 
 ## Tasks
+
+### Task 0: The spike (MVP first)
+
+The owner's call (2026-12-05): prove the real login before building it properly. A throwaway script under
+`local/` (git-ignored, never committed, no tests) does steps 1–3 of Task 6 against the real Coop, on the owner's
+yes. Its stop condition is Task 6's. If it works, Tasks 1–8 are built test-first, refined by what it showed,
+and Task 6's live run is not repeated unless the code it proves has changed. If it does not, the plan stops for
+the owner.
+
+- [ ] **Step 1:** Write the spike.
+- [ ] **Step 2:** Ask the owner for the live run; the owner runs it in their own terminal.
+- [ ] **Step 3:** Record what it showed in the research file of Task 6, Step 5.
 
 ### Task 1: The errors
 
@@ -138,7 +150,7 @@ hand-back addresses is [Unknown 8](../../api.md#unknowns); Task 6 finds out. The
     `hideHeader=true`, `app_installation_id`, a fresh 12-character `state` and a fresh `nonce`;
   - `code_challenge` is base64url(SHA-256(verifier)), with `code_challenge_method=S256`;
   - two calls never share a `state`, `nonce` or verifier;
-  - `new_installation_id()` is a UUID.
+  - `new_installation_id()` is 22 letters and digits.
 - [ ] **Step 2:** Run. Expected: FAIL.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Run, then `./scripts/check`. Expected: PASS. Commit.
