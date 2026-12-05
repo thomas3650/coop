@@ -1085,3 +1085,77 @@ def test_base64_rule_keeps_the_slash_after_a_masked_path_id() -> None:
     blob = base64.b64encode(bytes(range(200, 248))).decode()
     out = scrub_url(f"https://cdn.example.test/media/1234/{blob}(a100).png")
     assert out == "https://cdn.example.test/media/<id>/<token>(a100).png"
+
+
+def _random_alnum(length: int) -> str:
+    """A random-looking base64 run with no `+` or `/`, built from fixed bytes."""
+    run = base64.b64encode(bytes((i * 37 + 11) % 256 for i in range(48))).decode()
+    run = run.replace("+", "").replace("/", "")
+    assert len(run) >= length
+    return run[:length]
+
+
+def test_base64_rule_masks_a_random_run_behind_a_word_like_segment() -> None:
+    secret = _random_alnum(31)
+    out = scrub_text(f"note ab/{secret} end")
+    assert secret not in out
+    assert out == "note <token> end"
+
+
+def test_base64_rule_masks_a_random_run_whose_end_segment_reads_as_a_word() -> None:
+    blob = base64.b64encode(bytes(range(200, 248))).decode()
+    out = scrub_text(f"x {blob}/Kqz y")
+    assert blob not in out
+    assert "<token>" in out
+
+
+@pytest.mark.parametrize("depth", [1, 2])
+def test_encoded_json_string_with_an_escaped_quote_is_masked_whole(depth: int) -> None:
+    text = json.dumps({"password": 'ab"cdefgh', "lang": "da"})
+    for _ in range(depth):
+        text = quote(text, safe="")
+    out = scrub_text(f"data={text}")
+    assert "cdefgh" not in out
+    assert "ab" not in out.replace("lang", "").replace("data", "")
+    assert "da" in out
+
+
+def test_encoded_json_string_with_a_raw_apostrophe_is_masked() -> None:
+    # As `encodeURIComponent` writes it: `'` stays plain.
+    text = quote(json.dumps({"address": "Sankt Hans' Gade 1", "lang": "da"}), safe="'")
+    out = scrub_text(f"data={text}")
+    assert "Sankt" not in out
+    assert "Gade" not in out
+
+
+def test_encoded_json_string_that_never_closes_is_masked_to_the_delimiter() -> None:
+    out = scrub_text("data=%7B%22password%22%3A%22abc%20def&next=1")
+    assert "abc" not in out
+    assert "def" not in out
+    assert out.endswith("&next=1")
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        ("Ab3%2B" * 20_000) + "_",
+        ("Ab3%2F" * 20_000) + "-",
+        "{a:`" * 25_000,
+        "{a:`" + "x" * 100_000,
+        "%2522k%2522%253A%2522" * 5_000,
+        "%22password%22%3A%22" + "%5C" * 50_000,
+    ],
+)
+def test_new_rules_are_linear_on_adversarial_input(payload: str) -> None:
+    started = time.perf_counter()
+    scrub_text(payload)
+    assert time.perf_counter() - started < 0.5
+
+
+def test_item_state_is_kept_on_every_text_carrier() -> None:
+    encoded = quote(json.dumps({"state": "Completed"}), safe="")
+    assert "Completed" in scrub_text(f"d={encoded}")
+    assert scrub_text('f({state: "Normal"})') == 'f({state: "Normal"})'
+    quot = '<div data-x="{&quot;state&quot;: &quot;Normal&quot;}">'
+    assert scrub_text(quot) == quot
+    assert "rand" not in scrub_text('f({state: "rand' + 'om1"})')

@@ -9,8 +9,8 @@ pairs and `%22key%22%3A value` JSON inside an encoded URL, `"key": value`,
 parsed object (an Ory UI node). By shape only, everywhere else: a JWT, a
 bearer value, `idsrv*` and `.AspNetCore.*` cookie values, an email address, a
 Danish phone number, a CPR number, a UUID, a run of 32 or more base64url
-characters, a run of 32 or more standard base64 characters holding `+` or `/`, and
-any secret the caller passes in. A value under a key outside the key set, in a shape
+characters, a run of 32 or more standard base64 characters holding `+` or `/` that
+reads as random and touches no `_` or `-`, and any secret the caller passes in. A value under a key outside the key set, in a shape
 none of these match, comes through unmasked; the result is still read by hand.
 """
 
@@ -316,10 +316,15 @@ _BASE64 = re.compile(
 )
 # `"key": value` in JSON percent-encoded once or more inside a URL or a form value:
 # the quote is `%22`, `%2522`, ...; the value a string up to its closing quote, or a
-# number, `true`, `false` or `null`.
+# number, `true`, `false` or `null`. An encoded backslash (`%5C`) and the unit after
+# it are one escape, so `\"` does not close the string; a string that never closes
+# is masked up to the next delimiter. `'` is allowed, as `encodeURIComponent` leaves
+# it plain.
 _ENCODED_JSON_PAIR = re.compile(
     r"(%(?:25)*22)([A-Za-z0-9_.-]{1,100})\1((?:%(?:25)*3A|:)(?:%(?:25)*20|\+)*)"
-    r"(\1(?:(?!\1)[^\s&\"'<>])*\1|[A-Za-z0-9.+-]+)",
+    r"(\1(?:%(?:25)*5C(?:%(?:25)*[0-9A-Fa-f]{2}|[^\s&\"<>%])"
+    r"|(?!\1|%(?:25)*5C)[^\s&\"<>])*(?:\1|(?=[\s&\"<>]|$))"
+    r"|[A-Za-z0-9.+-]+)",
     re.IGNORECASE,
 )
 # `{key: value}` in JavaScript: an unquoted key after `{` or `,`, and a string or
@@ -595,7 +600,10 @@ def _mask_json_pair(match: re.Match[str]) -> str:
 def _mask_encoded_json_pair(match: re.Match[str]) -> str:
     quote_run, key, colon, value = match.groups()
     mask = _mask_for(key)
-    plain = value[len(quote_run) : -len(quote_run)] if value.startswith(quote_run) else value
+    closed = (
+        value.startswith(quote_run) and value.endswith(quote_run) and len(value) > len(quote_run)
+    )
+    plain = value[len(quote_run) : -len(quote_run)] if closed else value
     if mask is None or _is_kept(key, plain):
         return match.group(0)
     return f"{quote_run}{key}{quote_run}{colon}{quote_run}{mask}{quote_run}"
@@ -619,6 +627,10 @@ def _char_class(char: str) -> str:
 
 # A path segment that reads as a word: `images`, `v1`, `getConfig`, `ChainImages`.
 _WORD_SEGMENT = re.compile(r"[A-Za-z][a-z]+(?:[A-Z][a-z]+)*\d{0,2}|[a-z]\d{1,2}")
+
+
+# A segment `_LONG_TOKEN` masks whole once the base64 rule leaves it.
+_LONG_TOKEN_CORE = re.compile(r"[A-Za-z0-9]{32,}=*")
 
 
 def _is_word_segment(segment: str) -> bool:
@@ -648,8 +660,10 @@ def _looks_random(run: str) -> bool:
 
 
 def _mask_base64(match: re.Match[str]) -> str:
-    """`<token>` for the random core of the run, keeping the word-like path segments
-    at either end (`images/upload/` before an id), so a URL keeps its shape."""
+    """`<token>` for a run that reads as random. Word-like path segments at either
+    end (`images/upload/` before an id) stay visible when what lies between them is
+    random on its own, or is one base64url run that `_LONG_TOKEN` masks whole; any
+    other run is judged, and masked, whole."""
     text = match.group(0)
     decoded = re.sub(r"%(?:25)*2[Ff]", "/", re.sub(r"%(?:25)*2[Bb]", "+", text))
     if decoded != text:
@@ -661,11 +675,14 @@ def _mask_base64(match: re.Match[str]) -> str:
     while last - 1 > first and _is_word_segment(segments[last - 1]):
         last -= 1
     core = "/".join(segments[first:last])
-    if not _looks_random(core) or len(core) < 16:
-        return text
-    prefix = "".join(s + "/" for s in segments[:first])
-    suffix = "".join("/" + s for s in segments[last:])
-    return f"{prefix}<token>{suffix}"
+    if core != text:
+        if _LONG_TOKEN_CORE.fullmatch(core):
+            return text
+        if len(core) >= 16 and _looks_random(core):
+            prefix = "".join(s + "/" for s in segments[:first])
+            suffix = "".join("/" + s for s in segments[last:])
+            return f"{prefix}<token>{suffix}"
+    return "<token>" if _looks_random(text) else text
 
 
 def _pair_masker(match: re.Match[str]) -> str:

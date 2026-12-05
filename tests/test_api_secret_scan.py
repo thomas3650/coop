@@ -93,6 +93,7 @@ def test_exemption_passes_only_an_apk_hash_row() -> None:
         "+45 12 34 " + "56 78",
         "+451234" + "5678",
         "0045-12-34-" + "56-78",
+        "cpr 0101" + "90-1234",
         "ory_at_" + "AbCdEfGh123.xYz",
         '["token", "ory_rt_' + 'AbCdEfGh123"]',
         "idsrv.session=" + "abc123val",
@@ -135,6 +136,7 @@ def test_secret_scan_catches_unmasked_values(sample: str) -> None:
         "idsrv.session=<redacted>; .AspNetCore.Cookies=<redacted>",
         "code=<redacted>&refresh_token=<token>&error_code=400",
         "opaque, ory_at_\u2026 and ory_rt_\u2026",
+        "captured 2026-12-05, version 26.12.0",
     ],
 )
 def test_secret_scan_ignores_masked_placeholders_and_harmless_fields(sample: str) -> None:
