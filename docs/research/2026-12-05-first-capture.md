@@ -46,7 +46,7 @@ No item was put back in any run.
 | Ids | List, item and category ids are integers; suggestion and unit ids are strings |
 | Items call | Returns open and completed items together, told apart by `state` (`Normal`, `Completed`) |
 | Put back | Not captured |
-| A second session and the phone | Open: the owner's check of the phone is not recorded here |
+| A second session and the phone | The phone stayed logged in after the emulator's login and all three runs (the owner's check, 2026-12-05) |
 
 ## Other calls seen
 
@@ -74,5 +74,5 @@ are written from the raw shapes with the standard's placeholders.
 **Stop for the owner** — the spec's first stop condition holds: the login needs
 the phone, for MitID's approval in the MitID app. The shopping-list API itself is
 a go: one `Bearer` token, plain JSON, no signature, no key, every call this
-project needs measured except put-back. Whether the second session logged the
-phone out is the owner's check, still open.
+project needs measured except put-back. The second session did not log the phone
+out.

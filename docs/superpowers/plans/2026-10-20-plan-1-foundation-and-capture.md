@@ -291,7 +291,7 @@ Done natively by the controller, not a subagent: it needs the owner at the emula
   - add one test item, tick it, untick it;
   - close the app.
 - [x] **Step 3:** The owner logs in on the emulator. If the login page renders blank, unmount the CA, log in, remount, and relaunch the app on its stored login (the spec's known trap). Record which happened.
-- [ ] **Step 4:** The owner does the list steps on the emulator, then checks whether their phone is still logged in and tells the controller.
+- [x] **Step 4:** The owner does the list steps on the emulator, then checks whether their phone is still logged in and tells the controller.
 - [ ] **Step 5:** Stop mitmdump. Run `scripts/export_flows.py` into `.captures/export/`. Read every exported file for an unscrubbed value before anything leaves `.captures/`.
 - [x] **Step 6: Write it up.**
   - Write `docs/research/2026-10-xx-first-capture.md`, which answers each capture question or leaves it open. Committed, trimmed payloads go under `docs/research/payloads/2026-10-xx-capture/`.

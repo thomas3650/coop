@@ -172,7 +172,8 @@ Exchange the authorization code for tokens: the end of a login.
 
 **Cost & mutation** — <a id="a-auth-2"></a>A-AUTH-2: mints a session's tokens,
 one access token for every scope and audience the login asked for (measured
-2026-12-05, app 26.12.0); whether a second session logs the phone out is unknown.
+2026-12-05, app 26.12.0). A second session left the phone's app logged in (the
+owner's check, 2026-12-05).
 No device-binding call followed the login (measured 2026-12-05, app 26.12.0).
 Who-else-calls: the app, at a login (measured 2026-12-05, app 26.12.0).
 
@@ -409,11 +410,10 @@ Each is open until a capture answers it; an answered item is deleted.
 
 1. Whether refresh tokens rotate, as the normal session shows it (what a reused
    old one does is not tested).
-2. Whether a second session logs the phone out.
-3. The put-back call's request and response, the `restoreItemOrder` value the app
+2. The put-back call's request and response, the `restoreItemOrder` value the app
    sends, and the shape of any error.
-4. The refresh token's lifetime.
-5. Where `app_installation_id` comes from.
-6. Which calls the app's widget makes when it polls, and how often.
-7. Whether a free-text add sends `suggestionId` or `categoryId`.
-8. What the login by member number asks for.
+3. The refresh token's lifetime.
+4. Where `app_installation_id` comes from.
+5. Which calls the app's widget makes when it polls, and how often.
+6. Whether a free-text add sends `suggestionId` or `categoryId`.
+7. What the login by member number asks for.
