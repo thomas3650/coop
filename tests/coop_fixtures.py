@@ -46,6 +46,12 @@ def config_url(fake_base: str) -> str:
     return f"{fake_base}/appconfig/v1/AppConfiguration"
 
 
+@pytest.fixture(autouse=True)
+def _config_url_is_the_fake(monkeypatch: pytest.MonkeyPatch, config_url: str) -> None:
+    """The integration reads the remote configuration from the fake Coop, never the real one."""
+    monkeypatch.setattr("custom_components.coop_dk.const.CONFIG_URL", config_url)
+
+
 @pytest.fixture
 async def http(socket_enabled: None) -> AsyncIterator[aiohttp.ClientSession]:
     trace = aiohttp.TraceConfig()

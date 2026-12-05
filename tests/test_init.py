@@ -15,7 +15,6 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components import coop_dk
 from custom_components.coop_dk.const import (
     CONF_ACCESS_TOKEN,
-    CONF_CONFIG_URL,
     CONF_EXPIRES_AT,
     CONF_INSTALLATION_ID,
     CONF_LIST_ID,
@@ -49,13 +48,12 @@ def state_of(entry: MockConfigEntry) -> ConfigEntryState:
 
 
 async def test_loading_an_entry_sends_nothing_to_coop(
-    hass: HomeAssistant, ha_http: Any, config_url: str, fake: FakeCoop
+    hass: HomeAssistant, ha_http: Any, fake: FakeCoop
 ) -> None:
     held = logged_in(fake)
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={
-            CONF_CONFIG_URL: config_url,
             CONF_INSTALLATION_ID: "TestInstallation0000001",
             CONF_ACCESS_TOKEN: held.access_token,
             CONF_REFRESH_TOKEN: held.refresh_token,

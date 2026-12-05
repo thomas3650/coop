@@ -8,9 +8,9 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
+from . import const
 from .const import (
     CONF_ACCESS_TOKEN,
-    CONF_CONFIG_URL,
     CONF_EXPIRES_AT,
     CONF_LIST_ID,
     CONF_REFRESH_TOKEN,
@@ -53,7 +53,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: CoopConfigEntry) -> bool
     data = entry.data
     entry.runtime_data = Hub(
         async_get_clientsession(hass),
-        data[CONF_CONFIG_URL],
+        const.CONFIG_URL,
         Tokens(
             access_token=data[CONF_ACCESS_TOKEN],
             refresh_token=data[CONF_REFRESH_TOKEN],

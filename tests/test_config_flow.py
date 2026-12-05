@@ -15,9 +15,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.coop_dk import const
 from custom_components.coop_dk.const import (
     CONF_ACCESS_TOKEN,
-    CONF_CONFIG_URL,
     CONF_EXPIRES_AT,
     CONF_INSTALLATION_ID,
     CONF_LIST_ID,
@@ -25,6 +25,7 @@ from custom_components.coop_dk.const import (
     DOMAIN,
     OPT_MCP_TOKEN_DIGEST,
 )
+from custom_components.coop_dk.coop_client import DEFAULT_URL
 
 pytest_plugins = ["coop_fixtures"]
 
@@ -47,13 +48,8 @@ def home_assistant_log(caplog: pytest.LogCaptureFixture) -> str:
     )
 
 
-async def start(hass: HomeAssistant, config_url: str) -> dict[str, Any]:
+async def start(hass: HomeAssistant) -> dict[str, Any]:
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
-    assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "user"
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_CONFIG_URL: config_url}
-    )
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "login"
     return dict(result)
@@ -74,12 +70,11 @@ async def paste(hass: HomeAssistant, flow_id: str, address: str) -> dict[str, An
 async def test_the_whole_setup_with_one_list(
     hass: HomeAssistant,
     ha_http: aiohttp.ClientSession,
-    config_url: str,
     fake: FakeCoop,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.DEBUG)
-    result = await start(hass, config_url)
+    result = await start(hass)
     link = result["description_placeholders"]["link"]
 
     # The browser stopped at the MitID hand-off: the flow answers with the next address.
@@ -97,7 +92,7 @@ async def test_the_whole_setup_with_one_list(
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Coop"
     data = result["data"]
-    assert data[CONF_CONFIG_URL] == config_url
+    assert "config_url" not in data
     assert data[CONF_LIST_ID] == 1001
     assert len(data[CONF_INSTALLATION_ID]) == 22
     assert data[CONF_ACCESS_TOKEN].startswith("fake-at-")
@@ -118,41 +113,57 @@ async def test_the_whole_setup_with_one_list(
     ]
 
 
-async def test_the_default_address_is_the_coop_app_configuration(
-    hass: HomeAssistant, ha_http: aiohttp.ClientSession
+def test_the_configuration_address_is_the_coop_app_configuration(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
-    assert result["data_schema"] is not None
-    schema = result["data_schema"].schema
-    key = next(k for k in schema if str(k) == CONF_CONFIG_URL)
-    assert key.default() == "https://api.coopdk.lobyco.net/appconfig/v1/AppConfiguration"
+    monkeypatch.undo()  # the fixtures point it at the fake Coop
+    assert DEFAULT_URL == "https://api.coopdk.lobyco.net/appconfig/v1/AppConfiguration"
+    assert const.CONFIG_URL == DEFAULT_URL
 
 
-async def test_an_address_that_is_not_https_is_refused_unsent(
+async def test_the_first_form_is_the_login_with_no_address_asked_for(
     hass: HomeAssistant, ha_http: aiohttp.ClientSession, fake: FakeCoop
 ) -> None:
-    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_CONFIG_URL: "http://coop.example/appconfig"}
-    )
-    assert result["errors"] == {CONF_CONFIG_URL: "invalid_url"}
-    assert fake.requests == []
+    result = await start(hass)
+    assert result["data_schema"] is not None
+    assert [str(key) for key in result["data_schema"].schema] == ["address"]
+    assert not result["errors"]
+    # Reading the configuration is the only request; the login link is made locally.
+    assert [(r.method, r.path) for r in fake.requests] == [
+        ("GET", "/appconfig/v1/AppConfiguration")
+    ]
 
 
-async def test_an_unreachable_configuration_is_a_form_error(
-    hass: HomeAssistant, ha_http: aiohttp.ClientSession, fake_base: str
+async def test_an_unreachable_configuration_offers_a_retry(
+    hass: HomeAssistant,
+    ha_http: aiohttp.ClientSession,
+    fake_base: str,
+    config_url: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(const, "CONFIG_URL", f"{fake_base}/nothing-here")
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_CONFIG_URL: f"{fake_base}/nothing-here"}
-    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "user"
     assert result["errors"] == {"base": "cannot_connect"}
+    assert result["data_schema"] is not None
+    assert list(result["data_schema"].schema) == []
+
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "user"
+    assert result["errors"] == {"base": "cannot_connect"}
+
+    monkeypatch.setattr(const, "CONFIG_URL", config_url)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "login"
+    assert not result["errors"]
 
 
 async def test_a_bad_address_is_a_form_error_and_sends_nothing(
-    hass: HomeAssistant, ha_http: aiohttp.ClientSession, config_url: str, fake: FakeCoop
+    hass: HomeAssistant, ha_http: aiohttp.ClientSession, fake: FakeCoop
 ) -> None:
-    result = await start(hass, config_url)
+    result = await start(hass)
     state = parse_qs(urlsplit(result["description_placeholders"]["link"]).query)["state"][0]
     fake.requests.clear()
     result = await paste(hass, result["flow_id"], "https://example.invalid/somewhere?code=x")
@@ -169,9 +180,9 @@ async def test_a_bad_address_is_a_form_error_and_sends_nothing(
 
 
 async def test_a_refused_code_starts_a_new_login(
-    hass: HomeAssistant, ha_http: aiohttp.ClientSession, config_url: str, fake: FakeCoop
+    hass: HomeAssistant, ha_http: aiohttp.ClientSession, fake: FakeCoop
 ) -> None:
-    result = await start(hass, config_url)
+    result = await start(hass)
     link = result["description_placeholders"]["link"]
     state = parse_qs(urlsplit(link).query)["state"][0]
     made_up = "https://mobile-app/auth-redirect?" + urlencode(
@@ -188,10 +199,10 @@ async def test_a_refused_code_starts_a_new_login(
 
 
 async def test_several_lists_the_owner_picks_one(
-    hass: HomeAssistant, ha_http: aiohttp.ClientSession, config_url: str, fake: FakeCoop
+    hass: HomeAssistant, ha_http: aiohttp.ClientSession, fake: FakeCoop
 ) -> None:
     fake.lists[1002] = FakeList(1002, "Opdigtet sommerhus")
-    result = await start(hass, config_url)
+    result = await start(hass)
     link = result["description_placeholders"]["link"]
     result = await paste(hass, result["flow_id"], await final_address(ha_http, link))
     assert result["type"] is FlowResultType.FORM
@@ -204,23 +215,22 @@ async def test_several_lists_the_owner_picks_one(
 
 
 async def test_no_list_aborts(
-    hass: HomeAssistant, ha_http: aiohttp.ClientSession, config_url: str, fake: FakeCoop
+    hass: HomeAssistant, ha_http: aiohttp.ClientSession, fake: FakeCoop
 ) -> None:
     fake.lists.clear()
-    result = await start(hass, config_url)
+    result = await start(hass)
     link = result["description_placeholders"]["link"]
     result = await paste(hass, result["flow_id"], await final_address(ha_http, link))
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "no_lists"
 
 
-def entry_for(fake: FakeCoop, config_url: str, **options: str) -> MockConfigEntry:
+def entry_for(fake: FakeCoop, **options: str) -> MockConfigEntry:
     tokens = logged_in(fake)
     return MockConfigEntry(
         domain=DOMAIN,
         title="Coop",
         data={
-            CONF_CONFIG_URL: config_url,
             CONF_INSTALLATION_ID: INSTALLATION_ID,
             CONF_ACCESS_TOKEN: tokens.access_token,
             CONF_REFRESH_TOKEN: tokens.refresh_token,
@@ -232,18 +242,18 @@ def entry_for(fake: FakeCoop, config_url: str, **options: str) -> MockConfigEntr
 
 
 async def test_only_one_entry(
-    hass: HomeAssistant, ha_http: aiohttp.ClientSession, config_url: str, fake: FakeCoop
+    hass: HomeAssistant, ha_http: aiohttp.ClientSession, fake: FakeCoop
 ) -> None:
-    entry_for(fake, config_url).add_to_hass(hass)
+    entry_for(fake).add_to_hass(hass)
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "single_instance_allowed"
 
 
 async def test_reauth_changes_the_tokens_only(
-    hass: HomeAssistant, ha_http: aiohttp.ClientSession, config_url: str, fake: FakeCoop
+    hass: HomeAssistant, ha_http: aiohttp.ClientSession, fake: FakeCoop
 ) -> None:
-    entry = entry_for(fake, config_url, **{OPT_MCP_TOKEN_DIGEST: "ab" * 32})
+    entry = entry_for(fake, **{OPT_MCP_TOKEN_DIGEST: "ab" * 32})
     entry.add_to_hass(hass)
     old = dict(entry.data)
     fake.requests.clear()
@@ -292,12 +302,11 @@ async def create_token(hass: HomeAssistant, entry: MockConfigEntry) -> str:
 async def test_the_options_keep_only_the_token_digest(
     hass: HomeAssistant,
     ha_http: aiohttp.ClientSession,
-    config_url: str,
     fake: FakeCoop,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.DEBUG)
-    entry = entry_for(fake, config_url)
+    entry = entry_for(fake)
     entry.add_to_hass(hass)
 
     first = await create_token(hass, entry)

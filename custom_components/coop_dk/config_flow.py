@@ -11,7 +11,6 @@ from __future__ import annotations
 import secrets
 from collections.abc import Mapping
 from typing import Any
-from urllib.parse import urlsplit
 
 import probatio
 from homeassistant.config_entries import (
@@ -29,16 +28,14 @@ from homeassistant.helpers.selector import (
     SelectSelectorConfig,
 )
 
-from . import tokens_data
+from . import const, tokens_data
 from .const import (
-    CONF_CONFIG_URL,
     CONF_INSTALLATION_ID,
     CONF_LIST_ID,
     DOMAIN,
     OPT_MCP_TOKEN_DIGEST,
 )
 from .coop_client import (
-    DEFAULT_URL,
     BadRedirectAddress,
     CoopError,
     CoopSession,
@@ -58,19 +55,10 @@ from .mcp import token_digest
 
 CONF_ADDRESS = "address"
 MAX_ADDRESS_LENGTH = 8192
-_LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 # Characters that would end or break a Markdown link's address.
 _MARKDOWN_ESCAPES = str.maketrans(
     {"(": "%28", ")": "%29", " ": "%20", "<": "%3C", ">": "%3E", "[": "%5B", "]": "%5D"}
 )
-
-
-def acceptable_config_url(url: str) -> bool:
-    """An https address, or plain http on loopback only, where the fake Coop runs."""
-    parts = urlsplit(url)
-    return bool(parts.hostname) and (
-        parts.scheme == "https" or (parts.scheme == "http" and parts.hostname in _LOOPBACK)
-    )
 
 
 def _link(url: str) -> str:
@@ -83,7 +71,6 @@ class CoopConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     def __init__(self) -> None:
-        self._config_url = DEFAULT_URL
         self._config: RemoteConfiguration | None = None
         self._installation_id = ""
         self._login: LoginRequest | None = None
@@ -96,8 +83,10 @@ class CoopConfigFlow(ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(config_entry: ConfigEntry) -> CoopOptionsFlow:
         return CoopOptionsFlow()
 
-    async def _fetch_config(self, url: str) -> RemoteConfiguration:
-        return await fetch_remote_configuration(async_get_clientsession(self.hass), url)
+    async def _fetch_config(self) -> RemoteConfiguration:
+        return await fetch_remote_configuration(
+            async_get_clientsession(self.hass), const.CONFIG_URL
+        )
 
     def _begin_login(self) -> None:
         """A new login attempt; local only, nothing is sent."""
@@ -106,28 +95,19 @@ class CoopConfigFlow(ConfigFlow, domain=DOMAIN):
         self._link = self._login.url
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            url = user_input[CONF_CONFIG_URL].strip()
-            if not acceptable_config_url(url):
-                errors[CONF_CONFIG_URL] = "invalid_url"
-            else:
-                try:
-                    self._config = await self._fetch_config(url)
-                except CoopError:
-                    errors["base"] = "cannot_connect"
-                else:
-                    self._config_url = url
-                    self._installation_id = new_installation_id()
-                    self._begin_login()
-                    return await self.async_step_login()
-        return self.async_show_form(
-            step_id="user",
-            data_schema=probatio.Schema(
-                {probatio.Required(CONF_CONFIG_URL, default=DEFAULT_URL): str}
-            ),
-            errors=errors,
-        )
+        """Read the app's configuration and go on to the login; if it cannot be read, a form
+        with no fields offers to try again. Each try is one request, started by the owner."""
+        try:
+            self._config = await self._fetch_config()
+        except CoopError:
+            return self.async_show_form(
+                step_id="user",
+                data_schema=probatio.Schema({}),
+                errors={"base": "cannot_connect"},
+            )
+        self._installation_id = new_installation_id()
+        self._begin_login()
+        return await self.async_step_login()
 
     async def async_step_login(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """The first link to open, and the field for the address the browser stopped at."""
@@ -233,7 +213,6 @@ class CoopConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_create_entry(
             title="Coop",
             data={
-                CONF_CONFIG_URL: self._config_url,
                 CONF_INSTALLATION_ID: self._installation_id,
                 **tokens_data(self._tokens),
                 CONF_LIST_ID: list_id,
@@ -251,11 +230,10 @@ class CoopConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             entry = self._get_reauth_entry()
             try:
-                self._config = await self._fetch_config(entry.data[CONF_CONFIG_URL])
+                self._config = await self._fetch_config()
             except CoopError:
                 errors["base"] = "cannot_connect"
             else:
-                self._config_url = entry.data[CONF_CONFIG_URL]
                 # The same installation id as before: to Coop this is the same app, logging in
                 # again.
                 self._installation_id = entry.data[CONF_INSTALLATION_ID]

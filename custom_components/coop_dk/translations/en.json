@@ -3,17 +3,11 @@
     "step": {
       "user": {
         "title": "Connect to Coop",
-        "description": "Home Assistant reads the Coop app's configuration from this address. Keep the default unless you are testing.",
-        "data": {
-          "config_url": "Configuration address"
-        },
-        "data_description": {
-          "config_url": "Where the Coop app's remote configuration is read from."
-        }
+        "description": "Home Assistant could not read the Coop app's configuration. Submit to try again."
       },
       "login": {
         "title": "Log in to Coop",
-        "description": "1. [Open the Coop login]({link}) in your browser and log in with your email and MitID.\n2. If the browser stops on a page that is not the end of the login, copy that page's address from the address bar and paste it below. You may be asked to open another address; open it in the same browser.\n3. At the end the browser shows an error page at an address starting with `https://mobile-app/auth-redirect`. That is expected: copy that whole address and paste it below.",
+        "description": "The login takes three pastes. Keep this dialog open; the link opens in a new tab.\n\n1. [Open the Coop login]({link}) and enter your email or phone number.\n2. Coop shows **Log ind med MitID**. **Before you press Fortsæt**, copy that page's address from the address bar, paste it below and submit.",
         "data": {
           "address": "Address from the browser"
         },
@@ -23,7 +17,7 @@
       },
       "login_next": {
         "title": "Continue the Coop login",
-        "description": "[Open this next address]({link}) in the same browser and continue the login.\n\nThen paste the address the browser stops at below: another page that is not the end of the login, or, at the end, the error page at an address starting with `https://mobile-app/auth-redirect`.",
+        "description": "[Open the next address]({link}) in the same browser.\n\n- If it opens MitID: log in with MitID. You end on a Coop page that asks to open the app. Copy that page's address, paste it below and submit.\n- If it ends on an error page at an address starting with `https://mobile-app/auth-redirect`: that is the end of the login. Copy that whole address, paste it below and submit. Do it within a few minutes.",
         "data": {
           "address": "Address from the browser"
         },
@@ -44,7 +38,6 @@
       }
     },
     "error": {
-      "invalid_url": "Enter an https address.",
       "cannot_connect": "Could not reach Coop, or Coop gave an answer that was not understood. Try again later.",
       "bad_address": "This address does not continue this login. Paste the whole address from the browser's address bar. If it keeps failing, close this dialog and start again.",
       "code_refused": "Coop refused the login; it may have taken too long. Open the new link below and log in again.",

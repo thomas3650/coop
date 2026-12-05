@@ -1,9 +1,14 @@
 """Names shared by the integration's modules."""
 
+from .coop_client import DEFAULT_URL
+
 DOMAIN = "coop_dk"
 
-# The config entry's data.
-CONF_CONFIG_URL = "config_url"
+# Where the Coop app's remote configuration is read from. Read through this module when used, so
+# tests can point it at the fake Coop.
+CONFIG_URL = DEFAULT_URL
+
+# The config entry's data. Some entries also hold a "config_url" key; nothing reads it.
 CONF_INSTALLATION_ID = "installation_id"
 CONF_ACCESS_TOKEN = "access_token"  # noqa: S105 - a key name
 CONF_REFRESH_TOKEN = "refresh_token"  # noqa: S105 - a key name

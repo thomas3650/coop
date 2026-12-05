@@ -20,7 +20,6 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.coop_dk.const import (
     CONF_ACCESS_TOKEN,
-    CONF_CONFIG_URL,
     CONF_EXPIRES_AT,
     CONF_INSTALLATION_ID,
     CONF_LIST_ID,
@@ -55,14 +54,14 @@ def token() -> str:
 
 
 def make_entry(
-    fake: FakeCoop, config_url: str, token: str | None, **tokens: Any
+    fake: FakeCoop, token: str | None, *, data: dict[str, Any] | None = None, **tokens: Any
 ) -> MockConfigEntry:
     held = logged_in(fake, **tokens)
     return MockConfigEntry(
         domain=DOMAIN,
         title="Coop",
         data={
-            CONF_CONFIG_URL: config_url,
+            **(data or {}),
             CONF_INSTALLATION_ID: "TestInstallation0000001",
             CONF_ACCESS_TOKEN: held.access_token,
             CONF_REFRESH_TOKEN: held.refresh_token,
@@ -85,10 +84,8 @@ async def load(hass: HomeAssistant, entry: MockConfigEntry) -> None:
 
 
 @pytest.fixture
-async def entry(
-    hass: HomeAssistant, ha_http: Any, config_url: str, fake: FakeCoop, token: str
-) -> MockConfigEntry:
-    loaded = make_entry(fake, config_url, token)
+async def entry(hass: HomeAssistant, ha_http: Any, fake: FakeCoop, token: str) -> MockConfigEntry:
+    loaded = make_entry(fake, token)
     await load(hass, loaded)
     fake.requests.clear()
     return loaded
@@ -150,14 +147,28 @@ def mcp(client: TestClient[Any, Any], token: str) -> Mcp:
 async def test_off_without_an_mcp_token(
     hass: HomeAssistant,
     ha_http: Any,
-    config_url: str,
     fake: FakeCoop,
     hass_client_no_auth: ClientFactory,
 ) -> None:
-    await load(hass, make_entry(fake, config_url, None))
+    await load(hass, make_entry(fake, None))
     client = await hass_client_no_auth()
     assert (await client.post(MCP_PATH, json={})).status == 404
     assert (await client.get(MCP_PATH)).status == 404
+
+
+async def test_an_entry_with_a_stored_configuration_address_ignores_it(
+    hass: HomeAssistant,
+    ha_http: Any,
+    fake: FakeCoop,
+    token: str,
+    hass_client_no_auth: ClientFactory,
+) -> None:
+    """Entries made before the address became a constant still hold it; the constant is used."""
+    stored = {"config_url": "https://coop.invalid/appconfig/v1/AppConfiguration"}
+    await load(hass, make_entry(fake, token, data=stored))
+    mcp = Mcp(await hass_client_no_auth(), token)
+    assert (await mcp.call("get_shared_list"))["isError"] is False
+    assert fake.sent("GET", "/appconfig/v1/AppConfiguration") != []
 
 
 async def test_off_without_an_entry(
@@ -454,12 +465,11 @@ async def test_a_coop_failure_is_a_tool_error(mcp: Mcp, fake: FakeCoop, token: s
 async def test_a_refused_refresh_asks_for_login_and_stops_calls(
     hass: HomeAssistant,
     ha_http: Any,
-    config_url: str,
     fake: FakeCoop,
     token: str,
     hass_client_no_auth: ClientFactory,
 ) -> None:
-    entry = make_entry(fake, config_url, token, expires_in=-1)
+    entry = make_entry(fake, token, expires_in=-1)
     await load(hass, entry)
     fake.refresh_error = "invalid_grant"
     mcp = Mcp(await hass_client_no_auth(), token)
@@ -479,12 +489,11 @@ async def test_a_refused_refresh_asks_for_login_and_stops_calls(
 async def test_new_tokens_reach_the_entry(
     hass: HomeAssistant,
     ha_http: Any,
-    config_url: str,
     fake: FakeCoop,
     token: str,
     hass_client_no_auth: ClientFactory,
 ) -> None:
-    entry = make_entry(fake, config_url, token, expires_in=-1)
+    entry = make_entry(fake, token, expires_in=-1)
     await load(hass, entry)
     old_refresh = entry.data[CONF_REFRESH_TOKEN]
     mcp = Mcp(await hass_client_no_auth(), token)
