@@ -88,7 +88,7 @@ scrubber catches only by shape.
 | `Cookie` and `Set-Cookie` values, and session identifiers such as IdentityServer's `idsrv*` cookies and `.AspNetCore.*` cookies | `<redacted>` |
 | The API Management subscription key, the Unleash key and the Bloomreach key | `<redacted>` |
 | `app_installation_id` | `<uuid>` |
-| Member number, name, email, phone, address | `<redacted>` |
+| Member number, name, email, phone, address, CPR number | `<redacted>` |
 | List and item names, and list and item ids | `<list>` / `<item>` / `<id>` |
 
 No counts of the account's live data (how many items, how many lists) — state the
@@ -107,4 +107,6 @@ shape, never the number.
    appears.
 7. Answered items are removed from **Unknowns**.
 8. The secret scan prints nothing (a masked value, `<…>`, passes):
-   `grep -rnEi 'eyJ[a-z0-9_-]{8,}|ory_[a-z]{2}_[a-z0-9_-]|[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-|@[a-z0-9.-]+\.[a-z]{2,}|(\+45|0045)[ -]?([0-9]{2}[ -]?){3}[0-9]{2}|(idsrv[a-z0-9._-]*|\.AspNetCore\.[a-z0-9._-]+)=[^<]|((set-)?cookie|ocp-apim-subscription-key)(: *[^< ]|" *, *"[^<"])|authorization: *bearer +[^< ]|"bearer +[^<"]|(^|[^a-z0-9_-])(password|otp|code|code_verifier|access_token|refresh_token|id_token|client_secret|subscriptionKey|memberNumber)=[^<& ]|"(password|otp|code|code_verifier|access_token|refresh_token|id_token|client_secret|subscriptionKey|memberNumber)" *(: *"?[^<" ,}]|, *"[^<"])' docs/api.md $([ -d docs/research/payloads ] && echo docs/research/payloads)`
+   `grep -rnEi 'eyJ[a-z0-9_-]{8,}|ory_[a-z]{2}_[a-z0-9_-]|[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-|@[a-z0-9.-]+\.[a-z]{2,}|(\+45|0045)[ -]?([0-9]{2}[ -]?){3}[0-9]{2}|(idsrv[a-z0-9._-]*|\.AspNetCore\.[a-z0-9._-]+)=[^<]|((set-)?cookie|ocp-apim-subscription-key)(: *[^< ]|" *, *"[^<"])|authorization: *bearer +[^< ]|"bearer +[^<"]|(^|[^a-z0-9_-])(password|otp|code|code_verifier|access_token|refresh_token|id_token|client_secret|subscriptionKey|memberNumber)=[^<& ]|"(password|otp|code|code_verifier|access_token|refresh_token|id_token|client_secret|subscriptionKey|memberNumber)" *(: *"?[^<" ,}]|, *"[^<"])' docs/api.md docs/research | grep -vE '^docs/research/[^:]+:[0-9]+:\| .[a-z0-9_.]+\.apk. \| .[0-9a-f]{64}. \|$'`
+   — it reads the capture notes too; an APK's SHA-256 in a note's file table is the one
+   hit it lets through
