@@ -1,0 +1,76 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Coop",
+        "description": "Home Assistant reads the Coop app's configuration from this address. Keep the default unless you are testing.",
+        "data": {
+          "config_url": "Configuration address"
+        },
+        "data_description": {
+          "config_url": "Where the Coop app's remote configuration is read from."
+        }
+      },
+      "login": {
+        "title": "Log in to Coop",
+        "description": "1. [Open the Coop login]({link}) in your browser and log in with your email and MitID.\n2. If the browser stops on a page that is not the end of the login, copy that page's address from the address bar and paste it below. You may be asked to open another address; open it in the same browser.\n3. At the end the browser shows an error page at an address starting with `https://mobile-app/auth-redirect`. That is expected: copy that whole address and paste it below.",
+        "data": {
+          "address": "Address from the browser"
+        },
+        "data_description": {
+          "address": "The whole address from the browser's address bar."
+        }
+      },
+      "login_next": {
+        "title": "Continue the Coop login",
+        "description": "[Open this next address]({link}) in the same browser and continue the login.\n\nThen paste the address the browser stops at below: another page that is not the end of the login, or, at the end, the error page at an address starting with `https://mobile-app/auth-redirect`.",
+        "data": {
+          "address": "Address from the browser"
+        },
+        "data_description": {
+          "address": "The whole address from the browser's address bar."
+        }
+      },
+      "pick_list": {
+        "title": "Choose the shared list",
+        "description": "Your Coop account has several shopping lists. Choose the one to use.",
+        "data": {
+          "list_id": "Shopping list"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Log in to Coop again",
+        "description": "Coop no longer accepts the saved login. Submit to log in again with your email and MitID. The chosen list and the MCP token stay as they are."
+      }
+    },
+    "error": {
+      "invalid_url": "Enter an https address.",
+      "cannot_connect": "Could not reach Coop, or Coop gave an answer that was not understood. Try again later.",
+      "bad_address": "This address does not continue this login. Paste the whole address from the browser's address bar. If it keeps failing, close this dialog and start again.",
+      "code_refused": "Coop refused the login; it may have taken too long. Open the new link below and log in again.",
+      "unknown_list": "Choose one of the lists shown."
+    },
+    "abort": {
+      "single_instance_allowed": "Coop is already set up.",
+      "cannot_connect": "Could not read the shopping lists from Coop. Try the setup again later.",
+      "no_lists": "The Coop account has no shopping list.",
+      "reauth_successful": "Logged in to Coop again."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "MCP token",
+        "description": "Agents connect to the Coop MCP server with an MCP token. Without one, the MCP server is off.",
+        "menu_options": {
+          "create_token": "Create MCP token",
+          "remove_token": "Remove MCP token"
+        }
+      },
+      "create_token": {
+        "title": "New MCP token",
+        "description": "Copy this token now; it is shown only once:\n\n`{token}`\n\nSubmit to turn it on. It replaces any token made before, which stops working. Give it to an agent as `Authorization: Bearer <token>`."
+      }
+    }
+  }
+}

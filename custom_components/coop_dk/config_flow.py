@@ -1,0 +1,301 @@
+"""Setup: the paste-back login, the choice of list, re-authentication, and the MCP token.
+
+The owner logs in in a browser. The browser stops at addresses only the app can open; the owner
+pastes each one here and gets the next address to open, until the last one carries the code.
+Home Assistant never logs in on its own: re-authentication is this same flow, started by the
+owner. No pasted address, code, link or token is logged.
+"""
+
+from __future__ import annotations
+
+import secrets
+from collections.abc import Mapping
+from typing import Any
+from urllib.parse import urlsplit
+
+import probatio
+from homeassistant.config_entries import (
+    SOURCE_REAUTH,
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
+from homeassistant.core import callback
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.selector import (
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
+)
+
+from . import tokens_data
+from .const import (
+    CONF_CONFIG_URL,
+    CONF_INSTALLATION_ID,
+    CONF_LIST_ID,
+    DOMAIN,
+    OPT_MCP_TOKEN_DIGEST,
+)
+from .coop_client import (
+    DEFAULT_URL,
+    BadRedirectAddress,
+    CoopError,
+    CoopSession,
+    LoginRequest,
+    OpenNext,
+    RemoteConfiguration,
+    ShoppingList,
+    ShoppingListClient,
+    Tokens,
+    begin_login,
+    fetch_remote_configuration,
+    finish_login,
+    new_installation_id,
+    read_pasted_address,
+)
+from .mcp import token_digest
+
+CONF_ADDRESS = "address"
+MAX_ADDRESS_LENGTH = 8192
+_LOOPBACK = {"127.0.0.1", "localhost", "::1"}
+# Characters that would end or break a Markdown link's address.
+_MARKDOWN_ESCAPES = str.maketrans(
+    {"(": "%28", ")": "%29", " ": "%20", "<": "%3C", ">": "%3E", "[": "%5B", "]": "%5D"}
+)
+
+
+def acceptable_config_url(url: str) -> bool:
+    """An https address, or plain http on loopback only, where the fake Coop runs."""
+    parts = urlsplit(url)
+    return bool(parts.hostname) and (
+        parts.scheme == "https" or (parts.scheme == "http" and parts.hostname in _LOOPBACK)
+    )
+
+
+def _link(url: str) -> str:
+    return url.translate(_MARKDOWN_ESCAPES)
+
+
+class CoopConfigFlow(ConfigFlow, domain=DOMAIN):
+    """Log in to Coop and pick the shared list."""
+
+    VERSION = 1
+
+    def __init__(self) -> None:
+        self._config_url = DEFAULT_URL
+        self._config: RemoteConfiguration | None = None
+        self._installation_id = ""
+        self._login: LoginRequest | None = None
+        self._link = ""
+        self._tokens: Tokens | None = None
+        self._lists: list[ShoppingList] | None = None
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> CoopOptionsFlow:
+        return CoopOptionsFlow()
+
+    async def _fetch_config(self, url: str) -> RemoteConfiguration:
+        return await fetch_remote_configuration(async_get_clientsession(self.hass), url)
+
+    def _begin_login(self) -> None:
+        """A new login attempt; local only, nothing is sent."""
+        assert self._config is not None  # noqa: S101 - set before any login starts
+        self._login = begin_login(self._config, self._installation_id)
+        self._link = self._login.url
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            url = user_input[CONF_CONFIG_URL].strip()
+            if not acceptable_config_url(url):
+                errors[CONF_CONFIG_URL] = "invalid_url"
+            else:
+                try:
+                    self._config = await self._fetch_config(url)
+                except CoopError:
+                    errors["base"] = "cannot_connect"
+                else:
+                    self._config_url = url
+                    self._installation_id = new_installation_id()
+                    self._begin_login()
+                    return await self.async_step_login()
+        return self.async_show_form(
+            step_id="user",
+            data_schema=probatio.Schema(
+                {probatio.Required(CONF_CONFIG_URL, default=DEFAULT_URL): str}
+            ),
+            errors=errors,
+        )
+
+    async def async_step_login(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The first link to open, and the field for the address the browser stopped at."""
+        return await self._paste_back("login", user_input)
+
+    async def async_step_login_next(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The next address to open in the same browser."""
+        return await self._paste_back("login_next", user_input)
+
+    async def _paste_back(
+        self, step_id: str, user_input: dict[str, Any] | None
+    ) -> ConfigFlowResult:
+        assert self._config is not None and self._login is not None  # noqa: S101
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            address = user_input[CONF_ADDRESS]
+            try:
+                if len(address) > MAX_ADDRESS_LENGTH:
+                    raise BadRedirectAddress("the address is too long")
+                answer = read_pasted_address(self._config, self._login, address)
+            except BadRedirectAddress:
+                errors[CONF_ADDRESS] = "bad_address"
+            else:
+                if isinstance(answer, OpenNext):
+                    self._link = answer.url
+                    return self._login_form("login_next", {})
+                try:
+                    tokens = await finish_login(
+                        async_get_clientsession(self.hass), self._config, self._login, answer
+                    )
+                except BadRedirectAddress:
+                    # Coop refused the code; the login starts again from a new link.
+                    self._begin_login()
+                    return self._login_form("login", {"base": "code_refused"})
+                except CoopError:
+                    errors["base"] = "cannot_connect"
+                else:
+                    return await self._logged_in(tokens)
+        return self._login_form(step_id, errors)
+
+    def _login_form(self, step_id: str, errors: dict[str, str]) -> ConfigFlowResult:
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=probatio.Schema({probatio.Required(CONF_ADDRESS): str}),
+            description_placeholders={"link": _link(self._link)},
+            errors=errors,
+        )
+
+    async def _logged_in(self, tokens: Tokens) -> ConfigFlowResult:
+        self._tokens = tokens
+        if self.source == SOURCE_REAUTH:
+            # The list and the MCP token stay as they were; only the tokens change.
+            return self.async_update_reload_and_abort(
+                self._get_reauth_entry(), data_updates=tokens_data(tokens)
+            )
+        return await self.async_step_pick_list()
+
+    async def _keep_tokens(self, tokens: Tokens) -> None:
+        self._tokens = tokens
+
+    async def async_step_pick_list(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """One list is used; of several, the owner picks one."""
+        assert self._config is not None and self._tokens is not None  # noqa: S101
+        if self._lists is None:
+            http = async_get_clientsession(self.hass)
+            session = CoopSession(http, self._config, self._tokens, self._keep_tokens)
+            try:
+                self._lists = await ShoppingListClient(
+                    http, self._config, session
+                ).list_shopping_lists()
+            except CoopError:
+                return self.async_abort(reason="cannot_connect")
+        if not self._lists:
+            return self.async_abort(reason="no_lists")
+        if len(self._lists) == 1:
+            return self._create(self._lists[0].id)
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            chosen = user_input.get(CONF_LIST_ID)
+            for shopping_list in self._lists:
+                if str(shopping_list.id) == chosen:
+                    return self._create(shopping_list.id)
+            errors[CONF_LIST_ID] = "unknown_list"
+        options = [SelectOptionDict(value=str(lst.id), label=lst.name) for lst in self._lists]
+        return self.async_show_form(
+            step_id="pick_list",
+            data_schema=probatio.Schema(
+                {
+                    probatio.Required(CONF_LIST_ID): SelectSelector(
+                        SelectSelectorConfig(options=options)
+                    )
+                }
+            ),
+            errors=errors,
+        )
+
+    def _create(self, list_id: int) -> ConfigFlowResult:
+        assert self._tokens is not None  # noqa: S101
+        return self.async_create_entry(
+            title="Coop",
+            data={
+                CONF_CONFIG_URL: self._config_url,
+                CONF_INSTALLATION_ID: self._installation_id,
+                **tokens_data(self._tokens),
+                CONF_LIST_ID: list_id,
+            },
+        )
+
+    async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Nothing is sent until the owner starts the login again here."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            entry = self._get_reauth_entry()
+            try:
+                self._config = await self._fetch_config(entry.data[CONF_CONFIG_URL])
+            except CoopError:
+                errors["base"] = "cannot_connect"
+            else:
+                self._config_url = entry.data[CONF_CONFIG_URL]
+                # The same installation id as before: to Coop this is the same app, logging in
+                # again.
+                self._installation_id = entry.data[CONF_INSTALLATION_ID]
+                self._begin_login()
+                return await self.async_step_login()
+        return self.async_show_form(
+            step_id="reauth_confirm", data_schema=probatio.Schema({}), errors=errors
+        )
+
+
+class CoopOptionsFlow(OptionsFlow):
+    """Create, replace or remove the MCP token."""
+
+    def __init__(self) -> None:
+        self._token = ""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return self.async_show_menu(step_id="init", menu_options=["create_token", "remove_token"])
+
+    async def async_step_create_token(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show a new token once; on submit, keep only its digest, replacing any old one."""
+        if user_input is None or not self._token:
+            self._token = secrets.token_urlsafe(32)
+            return self.async_show_form(
+                step_id="create_token",
+                data_schema=probatio.Schema({}),
+                description_placeholders={"token": self._token},
+            )
+        digest = token_digest(self._token)
+        self._token = ""
+        return self.async_create_entry(
+            data={**self.config_entry.options, OPT_MCP_TOKEN_DIGEST: digest}
+        )
+
+    async def async_step_remove_token(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Remove the token: the endpoint is off again."""
+        return self.async_create_entry(
+            data={k: v for k, v in self.config_entry.options.items() if k != OPT_MCP_TOKEN_DIGEST}
+        )
