@@ -1144,6 +1144,7 @@ def test_encoded_json_string_that_never_closes_is_masked_to_the_delimiter() -> N
         "{a:`" + "x" * 100_000,
         "%2522k%2522%253A%2522" * 5_000,
         "%22password%22%3A%22" + "%5C" * 50_000,
+        "%22password%22%3A%22" + "%5c!" * 25_000 + "\x00",
     ],
 )
 def test_new_rules_are_linear_on_adversarial_input(payload: str) -> None:
