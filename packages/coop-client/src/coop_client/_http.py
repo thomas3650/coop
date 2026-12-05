@@ -8,7 +8,7 @@ from typing import Any
 
 import aiohttp
 
-from coop_client.errors import TemporaryFailure
+from .errors import TemporaryFailure
 
 # The agent the Coop app's HTTP stack sends, as the emulator's capture showed it. Sent on every
 # request, so Coop sees the app's shape rather than the caller's shared session's own agent.

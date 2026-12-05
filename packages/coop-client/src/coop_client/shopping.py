@@ -12,10 +12,10 @@ from typing import Any
 
 import aiohttp
 
-from coop_client import _api, _http
-from coop_client.config import RemoteConfiguration
-from coop_client.errors import TemporaryFailure
-from coop_client.session import CoopSession
+from . import _api, _http
+from .config import RemoteConfiguration
+from .errors import TemporaryFailure
+from .session import CoopSession
 
 OPEN = "Normal"
 SHOPPED = "Completed"

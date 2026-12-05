@@ -6,9 +6,9 @@ from typing import Any
 
 import aiohttp
 
-from coop_client import _http
-from coop_client.errors import NotFound, TemporaryFailure
-from coop_client.session import CoopSession
+from . import _http
+from .errors import NotFound, TemporaryFailure
+from .session import CoopSession
 
 # The only methods the client sends to a Coop service. Coop's call that removes a list item is a
 # DELETE, so leaving DELETE out keeps every module of the client off it.

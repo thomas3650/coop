@@ -1,14 +1,14 @@
 """A client for the Coop app's API: the login and session, the shared list, and the receipts."""
 
-from coop_client.config import DEFAULT_URL, RemoteConfiguration, fetch_remote_configuration
-from coop_client.errors import (
+from .config import DEFAULT_URL, RemoteConfiguration, fetch_remote_configuration
+from .errors import (
     BadRedirectAddress,
     CoopError,
     NotFound,
     RefreshRefused,
     TemporaryFailure,
 )
-from coop_client.login import (
+from .login import (
     Code,
     LoginRequest,
     OpenNext,
@@ -17,7 +17,7 @@ from coop_client.login import (
     new_installation_id,
     read_pasted_address,
 )
-from coop_client.receipt_parser import (
+from .receipt_parser import (
     Discount,
     ParsedReceipt,
     ReceiptLine,
@@ -25,10 +25,10 @@ from coop_client.receipt_parser import (
     UnparsedReceipt,
     parse_receipt,
 )
-from coop_client.receipts import ReceiptClient, ReceiptSummary, is_receipt_id
-from coop_client.session import CoopSession
-from coop_client.shopping import Item, ShoppingList, ShoppingListClient
-from coop_client.tokens import Tokens
+from .receipts import ReceiptClient, ReceiptSummary, is_receipt_id
+from .session import CoopSession
+from .shopping import Item, ShoppingList, ShoppingListClient
+from .tokens import Tokens
 
 __all__ = [
     "DEFAULT_URL",

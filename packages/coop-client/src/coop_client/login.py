@@ -19,10 +19,10 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 import aiohttp
 
-from coop_client import _http
-from coop_client.config import RemoteConfiguration
-from coop_client.errors import BadRedirectAddress, TemporaryFailure
-from coop_client.tokens import Tokens, tokens_from_answer
+from . import _http
+from .config import RemoteConfiguration
+from .errors import BadRedirectAddress, TemporaryFailure
+from .tokens import Tokens, tokens_from_answer
 
 # The host of Coop's login pages, where the authorize request sends the browser, and the address
 # the login page hands MitID through. Neither is in the remote configuration.

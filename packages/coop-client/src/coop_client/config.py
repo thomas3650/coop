@@ -8,8 +8,8 @@ from urllib.parse import urlsplit
 
 import aiohttp
 
-from coop_client import _http
-from coop_client.errors import TemporaryFailure
+from . import _http
+from .errors import TemporaryFailure
 
 DEFAULT_URL = "https://api.coopdk.lobyco.net/appconfig/v1/AppConfiguration"
 

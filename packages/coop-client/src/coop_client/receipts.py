@@ -16,10 +16,10 @@ from zoneinfo import ZoneInfo
 
 import aiohttp
 
-from coop_client import _api
-from coop_client.config import RemoteConfiguration
-from coop_client.errors import TemporaryFailure
-from coop_client.session import CoopSession
+from . import _api
+from .config import RemoteConfiguration
+from .errors import TemporaryFailure
+from .session import CoopSession
 
 LIST_LIMIT = "25"
 MAX_PAGE_BYTES = 1_000_000

@@ -15,10 +15,10 @@ from collections.abc import Awaitable, Callable
 
 import aiohttp
 
-from coop_client import _http
-from coop_client.config import RemoteConfiguration
-from coop_client.errors import RefreshRefused, TemporaryFailure
-from coop_client.tokens import Tokens, tokens_from_answer
+from . import _http
+from .config import RemoteConfiguration
+from .errors import RefreshRefused, TemporaryFailure
+from .tokens import Tokens, tokens_from_answer
 
 # The token endpoint's errors that mean the refresh token is no longer good.
 _REFUSALS = frozenset({"invalid_grant", "token_inactive"})

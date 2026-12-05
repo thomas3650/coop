@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from coop_client.errors import TemporaryFailure
+from .errors import TemporaryFailure
 
 
 @dataclass(frozen=True)

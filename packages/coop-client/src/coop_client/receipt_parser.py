@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from html.parser import HTMLParser
 
-from coop_client.receipts import MAX_PAGE_BYTES, ReceiptSummary
+from .receipts import MAX_PAGE_BYTES, ReceiptSummary
 
 # A Danish amount: thousands with `.`, øre after `,`, an optional minus.
 _AMOUNT = re.compile(r"(?<![\d.,])(-?)\s?(\d{1,3}(?:\.\d{3})+|\d+),(\d{2})(?![\d,])")
