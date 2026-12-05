@@ -6,8 +6,10 @@ receipt (`#oldReceiptView`) gives only its `AT BETALE` total, as a cross-check. 
 a row has a shape the parser does not know, or the sums disagree, the receipt is unparsed: no
 lines are given and nothing is guessed.
 
-Only the fields below are read. The member number, the transaction and receipt numbers, the
-payment lines, the store's address and its CVR number are never read into the result.
+Only the elements named below are read: the total, the VAT, the discount and bonus table and the
+item table of the app's view, and the `AT BETALE` line of the till receipt. The payment table is
+not read, and the result has no field for the member number, the transaction and receipt numbers,
+the payment lines, the store's address or its CVR number.
 """
 
 from __future__ import annotations

@@ -15,7 +15,7 @@ from coop_client.errors import TemporaryFailure
 USER_AGENT = "Dalvik/2.1.0 (Linux; U; Android 14; sdk_gphone64_arm64 Build/UE1A.230829.050)"
 ACCEPT_LANGUAGE = "da-DK"
 TIMEOUT = aiohttp.ClientTimeout(total=30)
-# No answer the client reads is near this size; a larger one is refused rather than read.
+# The largest answer the client reads, in bytes; a larger one is refused.
 MAX_BODY = 1_000_000
 
 TRANSPORT_ERRORS = (aiohttp.ClientError, TimeoutError)

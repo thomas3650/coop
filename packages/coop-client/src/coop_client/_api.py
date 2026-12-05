@@ -10,6 +10,10 @@ from coop_client import _http
 from coop_client.errors import NotFound, TemporaryFailure
 from coop_client.session import CoopSession
 
+# The only methods the client sends to a Coop service. Coop's call that removes a list item is a
+# DELETE, so leaving DELETE out keeps every module of the client off it.
+ALLOWED_METHODS = frozenset({"GET", "POST", "PUT"})
+
 
 async def send(
     http: aiohttp.ClientSession,
@@ -26,6 +30,8 @@ async def send(
     A 401 asks the session for a new token once and sends the call once more; a second 401 is a
     TemporaryFailure. 404 is NotFound; anything else that is not 2xx is a TemporaryFailure.
     """
+    if method not in ALLOWED_METHODS:
+        raise ValueError("the client sends only GET, POST and PUT to Coop")
     token = await session.access_token()
     status, body = await _send_once(http, method, url, token, params, json_body, limit)
     if status == 401:

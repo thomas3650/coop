@@ -5,11 +5,12 @@ There is no delete: no method, and no request the client can send to Coop's dele
 
 import inspect
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import aiohttp
 import pytest
-from coop_client import shopping
+from coop_client import _api, shopping
 from coop_client.config import RemoteConfiguration
 from coop_client.errors import NotFound, RefreshRefused, TemporaryFailure
 from coop_client.session import CoopSession
@@ -234,3 +235,27 @@ async def test_a_whole_round_sends_no_delete(client: ShoppingListClient, fake: F
     await client.get_items(LIST)
     assert {r.method for r in fake.requests} == {"GET", "POST", "PUT"}
     assert fake.sent("DELETE") == []
+
+
+@pytest.mark.parametrize("method", ["DELETE", "PATCH", "delete"])
+async def test_the_client_refuses_to_send_any_other_method(
+    http: aiohttp.ClientSession,
+    session: CoopSession,
+    config: RemoteConfiguration,
+    fake: FakeCoop,
+    method: str,
+) -> None:
+    url = f"{config.shopping_list_base_url}v1/shopping-lists/{LIST}/items/{OPEN_ITEM}"
+    # With an expired token, so a refusal that came after the refresh would show in the log too.
+    expired = CoopSession(http, config, replace(session.tokens, expires_at=0), _nothing)
+    with pytest.raises(ValueError, match="GET, POST and PUT"):
+        await _api.send(http, expired, method, url)
+    assert fake.requests == []
+    assert OPEN_ITEM in fake.lists[LIST].items
+
+
+def test_no_module_of_the_client_names_the_delete_method() -> None:
+    package = Path(inspect.getfile(shopping)).parent
+    for module in package.glob("*.py"):
+        source = module.read_text(encoding="utf-8")
+        assert not re.search(r"\.delete\(|[\"']DELETE[\"']", source), module.name
