@@ -24,7 +24,7 @@ refresh ([A-AUTH-3](../../api.md#a-auth-3), inferred).
 ## Global constraints
 
 - **Coop locking the owner's account is the failure that matters most.** It ranks above every task here.
-- **No request to Coop** except Task 7's live login, and only after the owner's fresh yes, with no other Coop
+- **No request to Coop** except Task 6's live login, and only after the owner's fresh yes, with no other Coop
   session of this project running ([`AGENTS.md`, Live requests](../../../AGENTS.md#live-requests)).
 - **Never log in again on its own.** No code path starts a login after an error; a refused refresh ends with an
   error the caller shows the owner.
@@ -42,8 +42,8 @@ Approving this plan approves these.
 
 | Choice | Recommended | Why | The other way |
 |---|---|---|---|
-| What the login asks for | **Every scope and audience the app asks for**, exactly as captured | The authorize request then looks like the app's; a request the app never sends is the account risk | Only `openid offline_access shopping-list` and the shopping list's audience: a token that can do less, but a login request Coop has never seen from the app |
-| The `User-Agent` on the client's calls | **The app's own shape**, as captured | Phase 1 spec §3: send the headers the app sends | An honest string of this project's own |
+| What the login asks for | **Every scope and audience the app asks for**, as captured, without `adobe_mc` (an analytics id this project has no business sending) | The authorize request then looks like the app's; a request the app never sends is the account risk | Only `openid offline_access shopping-list` and the shopping list's audience: a token that can do less, but a login request Coop has never seen from the app |
+| The `User-Agent` on the client's calls | **The app's own `Dalvik/…` shape**, as the emulator's capture shows it; nothing from the owner's phone | Phase 1 spec §3: send the headers the app sends | An honest string of this project's own |
 | When to refresh | **When the access token has expired, or after a 401**, as the app does | The access token lives seven days, so a refresh is rare; the app never refreshes early | Refresh ahead of expiry: more refreshes than the app makes |
 
 ## Architecture
@@ -142,7 +142,40 @@ Approving this plan approves these.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Run, then `./scripts/check`. Expected: PASS. Commit.
 
-### Task 6: The session and the refresh
+### Task 6: The live login check (needs the owner's yes)
+
+**Files:** create `scripts/coop_login.py`, `tests/test_coop_login.py`.
+
+The script runs the real login once and stores the result where no agent reads it:
+
+1. it fetches the remote configuration, makes an installation id, and prints the login link;
+2. the owner opens the link, logs in with email and MitID, and pastes the address the browser ends on;
+3. it finishes the login and writes the refresh token, `expires_at` and the installation id to the file named
+   by `--out`, by default `config/.dev-credentials` (mode 600), printing only "logged in, token stored". It
+   refuses to overwrite an existing file unless given `--replace`, so a second run cannot orphan the first
+   session.
+
+It comes before the session task on purpose: the real login is the owner's go or no-go for the setup design.
+
+**Stop for the owner** if the browser does not end on `https://mobile-app/auth-redirect` carrying `code` and
+`state`, for example because the MitID step hands control back to the app instead. The capture saw MitID in a
+separate browser tab and did not show how it handed back; the setup flow of the
+[2026-12-05 spec](../specs/2026-12-05-home-assistant-and-mcp-server.md) depends on this.
+
+- [ ] **Step 1:** Write the failing offline tests: the script against the fake, the pasted address fed on stdin,
+  `--out` a file under `tmp_path`; the file is written with mode 600; nothing secret reaches stdout or stderr; an
+  existing file is not overwritten without `--replace`. No test or agent touches the real
+  `config/.dev-credentials`.
+- [ ] **Step 2:** Implement; run, then `./scripts/check`. Expected: PASS. Commit.
+- [ ] **Step 3:** Ask the owner for the live run, and confirm nothing else of this project holds a Coop session.
+- [ ] **Step 4:** The owner runs `uv run python scripts/coop_login.py` in their own terminal. The agent does not
+  read `config/.dev-credentials`.
+- [ ] **Step 5:** The owner checks their phone is still logged in. Write a dated research file under
+  `docs/research/`: what was sent, the answer's shape, how the MitID step handed back to the browser, where the
+  browser ended, and the phone's state; no values. Add its row to
+  `docs/research/README.md`.
+
+### Task 7: The session and the refresh
 
 **Files:** create `packages/coop-client/src/coop_client/session.py`, `packages/coop-client/tests/test_session.py`.
 
@@ -161,27 +194,6 @@ Approving this plan approves these.
 - [ ] **Step 2:** Run. Expected: FAIL.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Run, then `./scripts/check`. Expected: PASS. Commit.
-
-### Task 7: The live login check (needs the owner's yes)
-
-**Files:** create `scripts/coop_login.py`, `tests/test_coop_login.py`.
-
-The script runs the real login once and stores the result where no agent reads it:
-
-1. it fetches the remote configuration, makes an installation id, and prints the login link;
-2. the owner opens the link, logs in with email and MitID, and pastes the address the browser ends on;
-3. it finishes the login and writes the refresh token, `expires_at` and the installation id to
-   `config/.dev-credentials` (mode 600), printing only "logged in, token stored".
-
-- [ ] **Step 1:** Write the failing offline test: the script against the fake, the pasted address fed on stdin;
-  the file is written with mode 600, and nothing secret reaches stdout or stderr.
-- [ ] **Step 2:** Implement; run, then `./scripts/check`. Expected: PASS. Commit.
-- [ ] **Step 3:** Ask the owner for the live run, and confirm nothing else of this project holds a Coop session.
-- [ ] **Step 4:** The owner runs `uv run python scripts/coop_login.py` in their own terminal. The agent does not
-  read `config/.dev-credentials`.
-- [ ] **Step 5:** The owner checks their phone is still logged in. Write a dated research file under
-  `docs/research/`: what was sent, the answer's shape, the phone's state, no values. Add its row to
-  `docs/research/README.md`.
 
 ### Task 8: Docs
 
