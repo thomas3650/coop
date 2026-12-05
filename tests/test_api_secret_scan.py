@@ -13,18 +13,25 @@ import pytest
 _ROOT = Path(__file__).resolve().parents[1]
 _API_STANDARD = _ROOT / "docs" / "api-standard.md"
 _API_DOC = _ROOT / "docs" / "api.md"
-_COMMAND_RE = re.compile(
-    r"`grep -rnEi '([^']+)' docs/api\.md \$\(\[ -d docs/research/payloads \] && echo docs/research/payloads\)`"
-)
+_RESEARCH = _ROOT / "docs" / "research"
+_COMMAND_RE = re.compile(r"`grep -rnEi '([^']+)' docs/api\.md docs/research \| grep -vE '([^']+)'`")
 
 
-def _scan_pattern() -> str:
+def _scan_command() -> re.Match[str]:
     text = _API_STANDARD.read_text(encoding="utf-8")
     match = _COMMAND_RE.search(text)
     assert match is not None, (
         "Checklist item 8 grep -rnEi command not found in docs/api-standard.md"
     )
-    return match.group(1)
+    return match
+
+
+def _scan_pattern() -> str:
+    return _scan_command().group(1)
+
+
+def _exemption() -> re.Pattern[str]:
+    return re.compile(_scan_command().group(2))
 
 
 def _grep_matches(pattern: str, line: str) -> bool:
@@ -52,6 +59,30 @@ def test_api_doc_passes_the_secret_scan() -> None:
     assert not _grep_matches(pattern, text)
 
 
+def test_research_notes_pass_the_secret_scan() -> None:
+    compiled = re.compile(_scan_pattern(), re.IGNORECASE)
+    exemption = _exemption()
+    hits = []
+    for path in sorted(_RESEARCH.rglob("*")):
+        if not path.is_file():
+            continue
+        relative = path.relative_to(_ROOT).as_posix()
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+            row = f"{relative}:{number}:{line}"
+            if compiled.search(line) and not exemption.search(row):
+                hits.append(row)
+    assert hits == []
+
+
+def test_exemption_passes_only_an_apk_hash_row() -> None:
+    exemption = _exemption()
+    digest = "0123456789abcdef" * 4
+    assert exemption.search(f"docs/research/n.md:3:| `base.apk` | `{digest}` |")
+    assert not exemption.search(f"docs/research/n.md:3:| `token` | `{digest}` |")
+    assert not exemption.search(f"docs/api.md:3:| `base.apk` | `{digest}` |")
+    assert not exemption.search(f"docs/research/n.md:3:| `base.apk` | `{digest}` | x |")
+
+
 @pytest.mark.parametrize(
     "sample",
     [
@@ -62,6 +93,7 @@ def test_api_doc_passes_the_secret_scan() -> None:
         "+45 12 34 " + "56 78",
         "+451234" + "5678",
         "0045-12-34-" + "56-78",
+        "cpr 0101" + "90-1234",
         "ory_at_" + "AbCdEfGh123.xYz",
         '["token", "ory_rt_' + 'AbCdEfGh123"]',
         "idsrv.session=" + "abc123val",
@@ -104,6 +136,7 @@ def test_secret_scan_catches_unmasked_values(sample: str) -> None:
         "idsrv.session=<redacted>; .AspNetCore.Cookies=<redacted>",
         "code=<redacted>&refresh_token=<token>&error_code=400",
         "opaque, ory_at_\u2026 and ory_rt_\u2026",
+        "captured 2026-12-05, version 26.12.0",
     ],
 )
 def test_secret_scan_ignores_masked_placeholders_and_harmless_fields(sample: str) -> None:
