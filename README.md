@@ -1,21 +1,128 @@
 # coop
 
-A Home Assistant custom integration that puts the shared family shopping list from
-the Danish Coop app on a Home Assistant dashboard: anyone at home can see it, add an
-item, and mark one as shopped without picking up a phone. There is no public Coop
-API, so this repo also holds a Coop API client built on the app's own API, as the
-app is seen to use it. For the owner's own Home Assistant, with the owner's own
-Coop login; not for other Coop members ([decisions](docs/decisions.md)).
+A Home Assistant custom integration that gives agents the shared family shopping list from the
+Danish Coop app, and the owner's own Coop receipts, through an MCP server on the owner's Home
+Assistant. There is no public Coop API, so this repo also holds a Coop API client built on the
+app's own API, as the app is seen to use it. For the owner's own Home Assistant, with the owner's
+own Coop login; not for other Coop members ([decisions](docs/decisions.md)).
 
 What it is for: [requirements](docs/requirements.md). Documentation map:
 [`docs/README.md`](docs/README.md). The rules every change follows: [`AGENTS.md`](AGENTS.md).
 
-## Status
+## What version 1 does
 
-Phase 1, plan 1 (the repo foundation and the capture) is under way. Nothing that
-talks to Coop exists yet.
+- **An MCP server for agents**, served by Home Assistant itself: an agent reads the
+  [shared list](docs/domain-language.md#dl-shared-list), adds items,
+  [marks one as shopped](docs/domain-language.md#dl-mark-as-shopped) and
+  [puts one back](docs/domain-language.md#dl-put-back), and reads the owner's latest 25
+  [receipts](docs/domain-language.md#dl-receipt).
+- **No dashboard entities yet:** no to-do entity, no refresh button, no sensor.
+- **Never deletes:** no tool deletes or renames an item or clears Indkøbte varer
+  ([D1](docs/decisions.md#d1-never-delete-items-or-clear-indkøbte-varer)).
+- **Calls Coop only when an agent calls a tool:** nothing in the background, one call at a time.
 
-## Setup
+## Install
+
+As a HACS custom repository: in HACS, add this repository's GitHub address as a custom repository
+of type *Integration*, install **Coop**, and restart Home Assistant. HACS installs the release's
+zip, which carries the client inside it ([releasing](docs/releasing.md)).
+
+## Set up
+
+The login is the owner's Coop login, approved with MitID, once
+([one-time browser login](docs/domain-language.md#dl-one-time-browser-login)). The browser stops
+at addresses only the Coop app can open, so the setup asks for three pastes. Keep the setup dialog
+open throughout.
+
+1. **Add the integration:** *Settings → Devices & services → Add integration → Coop*. Home
+   Assistant reads the Coop app's configuration; if it cannot, it says so and offers to try again.
+2. **Open the Coop login:** the dialog's link opens in a new tab. Enter your email or phone number.
+3. **First paste:** Coop shows **Log ind med MitID**. **Before you press Fortsæt**, copy that page's
+   address from the address bar, paste it into the dialog and submit.
+4. **Second paste:** open the next link the dialog shows, in the same browser, and log in with
+   MitID. You end on a Coop page that asks to open the app. Copy that page's address, paste it and
+   submit.
+5. **Third paste:** open the last link. It ends on an error page at an address starting with
+   `https://mobile-app/auth-redirect`. Copy that whole address, paste it and submit, within a few
+   minutes. If Coop refuses it, the dialog gives a new link to start the login again.
+6. **The list:** if the Coop account has one shopping list, it is used. With several, choose the
+   shared one.
+
+Nothing is sent to Coop after setup until an agent calls a tool.
+
+### Create the MCP token
+
+The MCP server is off until an [MCP token](docs/domain-language.md#dl-mcp-token) exists.
+
+1. *Settings → Devices & services → Coop → Configure → Create MCP token*.
+2. Copy the token: it is shown once. Home Assistant keeps only its fingerprint (SHA-256), so a lost
+   token cannot be shown again; create a new one.
+3. Submit to turn it on. A new token replaces the one before, which stops working.
+
+*Remove MCP token* turns the MCP server off.
+
+### Connect an agent
+
+| | |
+| --- | --- |
+| Address | `https://<your Home Assistant>/api/coop_dk/mcp` (or `http://` on the home network) |
+| Transport | MCP Streamable HTTP |
+| Header | `Authorization: Bearer <token>` |
+
+Claude Code:
+
+```bash
+claude mcp add --transport http coop https://<your-ha>/api/coop_dk/mcp --header "Authorization: Bearer <token>"
+```
+
+A client configured by JSON, in the shape many MCP clients take:
+
+```json
+{
+  "mcpServers": {
+    "coop": {
+      "type": "http",
+      "url": "https://<your-ha>/api/coop_dk/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
+  }
+}
+```
+
+Claude's cloud connectors reach Home Assistant from the internet, so Home Assistant needs a public
+HTTPS address (Nabu Casa or a reverse proxy). Setting that up is the owner's, outside this repo.
+
+### The tools
+
+| Tool | Does | Calls to Coop |
+| --- | --- | --- |
+| `get_shared_list` | The open items and Indkøbte varer: each item's id, name and amount | A read of the list |
+| `add_item` | Adds 1–50 free-text items, each with amount 1, in one call; answers the added items and the list | One add, then a read of the list |
+| `mark_as_shopped` | Moves an open item to Indkøbte varer; answers the list | One change, then a read of the list |
+| `put_back` | Moves an item in Indkøbte varer back to the open items; answers the list | One change, then a read of the list |
+| `list_receipts` | The owner's latest 25 receipts: id, purchase time, store and total | A read of the receipt list |
+| `get_receipt` | One receipt's lines, quantities, prices, discounts and totals, or *unparsed* when its numbers do not add up | A read of the receipt the first time; none once it is parsed |
+
+Besides those calls:
+
+- the first tool call after Home Assistant starts also reads the Coop app's configuration;
+- any call may first refresh the session's access token;
+- `mark_as_shopped` and `put_back` read the list once more when the id is not in the last read;
+- `get_receipt` reads the receipt list first when the id is not in the last one.
+
+An agent cannot delete, clear or rename anything, and does not see a receipt's member number,
+transaction or receipt numbers, payment lines or the store's address
+([R-RECEIPT-2](docs/requirements.md#r-receipt-2)).
+
+### When Coop refuses the login
+
+When Coop refuses the saved login ([refused refresh](docs/domain-language.md#dl-refused-refresh)),
+the tool call that met the refusal answers that the login has expired, and Home Assistant asks to
+re-authenticate the Coop integration. Until then every tool answers the same and nothing is sent to
+Coop. Re-authenticate with the same three pastes as setup; the chosen list and the MCP token stay
+as they are.
+
+## Development
 
 Python at the floor `pyproject.toml` sets, and `uv`:
 
@@ -83,4 +190,4 @@ scripts/develop
 
 | Runnable | What it costs |
 |---|---|
-| The dev Home Assistant | No request to Coop until the integration is set up and can log in; that needs the owner's yes, and the owner's real Home Assistant must not hold the Coop login at the same time. |
+| The dev Home Assistant | Starting it sends nothing to Coop. Setting up the integration does: reading the app's configuration, the login, and reading the lists; so does every MCP tool call after it, and the confirm step of a re-login. On the real Coop each needs the owner's yes, and the owner's real Home Assistant must not hold the Coop login at the same time ([`AGENTS.md`, Live requests](AGENTS.md#live-requests)). |
