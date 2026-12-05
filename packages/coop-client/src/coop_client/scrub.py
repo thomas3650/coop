@@ -3,11 +3,14 @@
 By key, where a key is visible: parsed JSON (and JSON held in a string, one or more
 levels deep), headers, `application/x-www-form-urlencoded` and `multipart/form-data`
 bodies (and a multipart part in text), URL queries and fragments, `key%3Dvalue`
-pairs inside an encoded URL, `"key": value`, `&quot;key&quot;: value` and `key=value`
-in text, and `<input>` values. By shape only, everywhere else: a JWT, a
+pairs and `%22key%22%3A value` JSON inside an encoded URL, `"key": value`,
+`&quot;key&quot;: value` (and `&#34;`, `&#x22;`), `{key: value}` in JavaScript and
+`key=value` in text, `<input>` values, and the `value` beside a masked `name` in a
+parsed object (an Ory UI node). By shape only, everywhere else: a JWT, a
 bearer value, `idsrv*` and `.AspNetCore.*` cookie values, an email address, a
-Danish phone number, a UUID, a run of 32 or more base64url characters, and any
-secret the caller passes in. A value under a key outside the key set, in a shape
+Danish phone number, a CPR number, a UUID, a run of 32 or more base64url
+characters, a run of 32 or more standard base64 characters holding `+` or `/` that
+reads as random and touches no `_` or `-`, and any secret the caller passes in. A value under a key outside the key set, in a shape
 none of these match, comes through unmasked; the result is still read by hand.
 """
 
@@ -18,6 +21,7 @@ from collections.abc import Callable, Iterable
 from email import policy
 from email.message import EmailMessage
 from email.parser import BytesParser
+from itertools import pairwise
 from urllib.parse import quote, quote_plus, unquote_plus, urlsplit, urlunsplit
 
 REDACTED = "<redacted>"
@@ -30,7 +34,16 @@ BINARY = "<binary>"
 # Keys masked whole, compared after `_normalise`; the parts and suffixes below
 # catch the rest of the redaction list.
 _SECRET_KEYS = frozenset(
-    {"codeverifier", "codechallenge", "description", "loginhint", "pwd", "query", "sub"}
+    {
+        "codeverifier",
+        "codechallenge",
+        "description",
+        "identifier",
+        "loginhint",
+        "pwd",
+        "query",
+        "sub",
+    }
 )
 # A key containing any of these is masked whole, so `newPassword`, `otpCode`,
 # `client_secret`, `session_state`, `csrfToken`, `X-Unleash-Signature`, `api_key`,
@@ -89,6 +102,15 @@ _MEMBER_ID_PARTS = ("id", "number", "no", "num")
 _NOT_SECRET_KEYS = frozenset({"tokentype"})
 # A key ending in one of these holds an id: `listId`, `shoppingListId`, `customer_ids`.
 _ID_SUFFIXES = ("id", "ids")
+# Values kept under a key that is otherwise masked: a shopping-list item's `state`
+# is one of these, where an OAuth `state` is random.
+_KEPT_VALUES = {"state": frozenset({"Normal", "Completed"})}
+
+
+def _is_kept(key: str, value: object) -> bool:
+    """True if `value` under `key` is one of the plain values `_KEPT_VALUES` lets through."""
+    kept = _KEPT_VALUES.get(_normalise(key))
+    return kept is not None and isinstance(value, str) and value in kept
 
 
 def _normalise(key: str) -> str:
@@ -222,9 +244,13 @@ _MASKED_INPUT_TYPES = frozenset({"password", "hidden"})
 # at depth 2.
 _ESCAPED_KEY = re.compile(r'(?<!\\)(\\+)"([^"\\]{1,100})\1"(\s*:\s*)')
 _ESCAPED_SCALAR = re.compile(r"[^,}\]\s\\]+")
-# `&quot;key&quot;: value` in HTML-attribute JSON, such as Razor `data-*` attributes.
-_QUOT = "&quot;"
-_QUOT_KEY = re.compile(r'(?<!\\)&quot;([^"\'&\\<]{1,100})&quot;(\s*:\s*)')
+# `&quot;key&quot;: value` in HTML-attribute JSON, such as Razor `data-*` attributes,
+# and the same with the quote written as a numeric character reference.
+_QUOTS = ("&quot;", "&#34;", "&#x22;", "&#X22;")
+_QUOT_KEYS = {
+    quot: re.compile(rf"(?<!\\){re.escape(quot)}([^\"'&\\<]{{1,100}}){re.escape(quot)}(\s*:\s*)")
+    for quot in _QUOTS
+}
 _QUOT_SCALAR = re.compile(r'[^,}\]\s"\'<&]+')
 # One part of a `multipart/form-data` body in text: its headers, then its value up to
 # the next boundary line.
@@ -271,6 +297,42 @@ _PHONE = re.compile(
     re.IGNORECASE,
 )
 _PHONE_NUMBER = re.compile(r"(?:45)?\d{8}")
+# A CPR number: a valid day and month, two year digits, then four digits, with or
+# without a hyphen (plain or encoded). Not inside a longer digit run, nor inside an
+# encoded byte (`%20` then digits). A Unix time in seconds whose digits read as a day
+# and month is masked too; that only hides a value.
+_CPR_SHAPE = r"(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])\d{2}(?:-|%(?:25)*2D)?\d{4}"
+_CPR = re.compile(rf"(?:{_ENCODED_PUNCT_BEFORE}|(?<![\d+%])){_CPR_SHAPE}(?!\d)", re.IGNORECASE)
+# As an integer, a CPR number whose day is 01–09 has lost its leading zero.
+_CPR_NUMBER = re.compile(r"(?:0?[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])\d{6}")
+# Standard base64, whose `+` and `/` split it into runs too short for `_LONG_TOKEN`:
+# 32 or more characters, `+` and `/` plain or encoded, then its padding. Not a run
+# touching `_` or `-`: that is base64url, whole for `_LONG_TOKEN`, which a piece
+# masked here would split. Masked only when it reads as random (`_mask_base64`),
+# so a path of words survives.
+_BASE64 = re.compile(
+    rf"(?:{_ENCODED_PUNCT_BEFORE}|(?<![A-Za-z0-9+/_%-]))"
+    r"(?:[A-Za-z0-9+/]|%(?:25)*2[BbFf]){32,}(?![A-Za-z0-9+/_-])(?:=|%(?:25)*3D){0,2}"
+)
+# `"key": value` in JSON percent-encoded once or more inside a URL or a form value:
+# the quote is `%22`, `%2522`, ...; the value a string up to its closing quote, or a
+# number, `true`, `false` or `null`. An encoded backslash (`%5C`) and the unit after
+# it are one escape, so `\"` does not close the string; a string that never closes
+# is masked up to the next delimiter. `'` is allowed, as `encodeURIComponent` leaves
+# it plain.
+_ENCODED_JSON_PAIR = re.compile(
+    r"(%(?:25)*22)([A-Za-z0-9_.-]{1,100})\1((?:%(?:25)*3A|:)(?:%(?:25)*20|\+)*)"
+    r"(\1(?:%(?:25)*5C(?:%(?:25)*[0-9A-Fa-f]{2}|[^\s&\"<>%])"
+    r"|(?!\1|%(?:25)*5C)[^\s&\"<>])*(?:\1|(?=[\s&\"<>]|$))"
+    r"|[A-Za-z0-9.+-]+)",
+    re.IGNORECASE,
+)
+# `{key: value}` in JavaScript: an unquoted key after `{` or `,`, and a string or
+# number literal. A value that is code (`{name: e.name}`) is left alone.
+_JS_PAIR = re.compile(
+    r"([{,]\s*)([A-Za-z_$][A-Za-z0-9_$]{0,99})(\s*:\s*)"
+    r"(\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`|-?\d[\d.]*(?![\w$.]))"
+)
 _CONTAINER_KEY = re.compile(r"([\"'])([^\"'\\]{1,100})\1(\s*:\s*)(?=[{\[])")
 
 
@@ -426,15 +488,15 @@ def _mask_escaped_json(text: str) -> str:
     return "".join(out)
 
 
-def _quot_string_end(text: str, start: int) -> int:
-    """The index after a `&quot;`-quoted JSON string whose content starts at `start`,
+def _quot_string_end(text: str, start: int, quot: str) -> int:
+    """The index after a `quot`-quoted JSON string whose content starts at `start`,
     or before an unescaped raw `"` or `'` if the enclosing HTML attribute closes first."""
     index = start
     while index < len(text):
-        if text.startswith(_QUOT, index):
+        if text.startswith(quot, index):
             if _backslashes_before(text, index) % 2 == 0:
-                return index + len(_QUOT)
-            index += len(_QUOT)
+                return index + len(quot)
+            index += len(quot)
             continue
         if text[index] in "\"'" and _backslashes_before(text, index) % 2 == 0:
             return index
@@ -442,13 +504,13 @@ def _quot_string_end(text: str, start: int) -> int:
     return len(text)
 
 
-def _quot_container_end(text: str, start: int) -> int:
-    """`_container_end` for `&quot;`-quoted JSON inside an HTML attribute."""
+def _quot_container_end(text: str, start: int, quot: str) -> int:
+    """`_container_end` for `quot`-quoted JSON inside an HTML attribute."""
     depth = 0
     index = start
     while index < len(text):
-        if text.startswith(_QUOT, index):
-            index = _quot_string_end(text, index + len(_QUOT))
+        if text.startswith(quot, index):
+            index = _quot_string_end(text, index + len(quot), quot)
             continue
         char = text[index]
         if char in "\"'" and _backslashes_before(text, index) % 2 == 0:
@@ -463,32 +525,46 @@ def _quot_container_end(text: str, start: int) -> int:
     return len(text)
 
 
-def _quot_value_end(text: str, start: int) -> int | None:
-    if text.startswith(_QUOT, start):
-        return _quot_string_end(text, start + len(_QUOT))
+def _quot_value_end(text: str, start: int, quot: str) -> int | None:
+    if text.startswith(quot, start):
+        return _quot_string_end(text, start + len(quot), quot)
     if text.startswith(("{", "["), start):
-        return _quot_container_end(text, start)
+        return _quot_container_end(text, start, quot)
     scalar = _QUOT_SCALAR.match(text, start)
     return scalar.end() if scalar is not None else None
 
 
-def _mask_quot_json(text: str) -> str:
-    """Mask the value, string, scalar or container, under a masked key in `&quot;`-quoted
+def _mask_quot_json(text: str, quot: str) -> str:
+    """Mask the value, string, scalar or container, under a masked key in `quot`-quoted
     JSON inside an HTML attribute."""
     out: list[str] = []
     position = 0
-    while (found := _QUOT_KEY.search(text, position)) is not None:
+    while (found := _QUOT_KEYS[quot].search(text, position)) is not None:
         key, _colon = found.groups()
         mask = _mask_for(key)
-        end = _quot_value_end(text, found.end()) if mask is not None else None
+        end = _quot_value_end(text, found.end(), quot) if mask is not None else None
+        if (
+            mask is not None
+            and end is not None
+            and _is_kept(key, _quot_plain(text, found.end(), end, quot))
+        ):
+            mask = None
         if mask is None or end is None:
             out.append(text[position : found.end()])
             position = found.end()
             continue
-        out.append(text[position : found.end()] + f"{_QUOT}{mask}{_QUOT}")
+        out.append(text[position : found.end()] + f"{quot}{mask}{quot}")
         position = end
     out.append(text[position:])
     return "".join(out)
+
+
+def _quot_plain(text: str, start: int, end: int, quot: str) -> str:
+    """The value between `start` and `end` without its `quot` quotes."""
+    value = text[start:end]
+    if value.startswith(quot) and value.endswith(quot) and len(value) >= 2 * len(quot):
+        return value[len(quot) : -len(quot)]
+    return value
 
 
 def _mask_containers(
@@ -514,11 +590,99 @@ def _mask_keyed_containers(text: str) -> str:
 
 
 def _mask_json_pair(match: re.Match[str]) -> str:
-    quote_char, key, colon, _value = match.groups()
+    quote_char, key, colon, value = match.groups()
     mask = _mask_for(key)
-    if mask is None:
+    if mask is None or _is_kept(key, value[1:-1] if value[:1] in "\"'" else value):
         return match.group(0)
     return f'{quote_char}{key}{quote_char}{colon}"{mask}"'
+
+
+def _mask_encoded_json_pair(match: re.Match[str]) -> str:
+    quote_run, key, colon, value = match.groups()
+    mask = _mask_for(key)
+    closed = (
+        value.startswith(quote_run) and value.endswith(quote_run) and len(value) > len(quote_run)
+    )
+    plain = value[len(quote_run) : -len(quote_run)] if closed else value
+    if mask is None or _is_kept(key, plain):
+        return match.group(0)
+    return f"{quote_run}{key}{quote_run}{colon}{quote_run}{mask}{quote_run}"
+
+
+def _mask_js_pair(match: re.Match[str]) -> str:
+    before, key, colon, value = match.groups()
+    mask = _mask_for(key)
+    if mask is None or _is_kept(key, value[1:-1] if value[:1] in "\"'`" else value):
+        return match.group(0)
+    return f'{before}{key}{colon}"{mask}"'
+
+
+def _char_class(char: str) -> str:
+    if char.isdigit():
+        return "digit"
+    if char.isupper():
+        return "upper"
+    return "lower" if char.isalpha() else "other"
+
+
+# A path segment that reads as a word: `images`, `v1`, `getConfig`, `ChainImages`.
+_WORD_SEGMENT = re.compile(r"[A-Za-z][a-z]+(?:[A-Z][a-z]+)*\d{0,2}|[a-z]\d{1,2}")
+
+
+# A segment `_LONG_TOKEN` masks whole once the base64 rule leaves it.
+_LONG_TOKEN_CORE = re.compile(r"[A-Za-z0-9]{32,}=*")
+
+
+def _is_word_segment(segment: str) -> bool:
+    """True for an empty segment (a path's leading `/`) or one that reads as a word."""
+    return not segment or _WORD_SEGMENT.fullmatch(segment) is not None
+
+
+def _looks_random(run: str) -> bool:
+    """True if `run` reads as random base64.
+
+    Random base64 changes character class between neighbours far more often than
+    words do: a pair other than upper-then-lower (`Sh`) or same-class (`op`) counts,
+    upper-then-upper included. A run is random if it holds `+` or `/` and a quarter
+    of its length in such pairs, which `/v1/AppConfiguration/GetSettingsForUser`
+    does not reach.
+    """
+    if "+" not in run and "/" not in run:
+        return False
+    changes = 0
+    for left, right in pairwise(run):
+        a, b = _char_class(left), _char_class(right)
+        if "other" in (a, b) or (a, b) == ("upper", "lower"):
+            continue
+        if a != b or a == "upper":
+            changes += 1
+    return changes * 4 >= len(run)
+
+
+def _mask_base64(match: re.Match[str]) -> str:
+    """`<token>` for a run that reads as random. Word-like path segments at either
+    end (`images/upload/` before an id) stay visible when what lies between them is
+    random on its own, or is one base64url run that `_LONG_TOKEN` masks whole; any
+    other run is judged, and masked, whole."""
+    text = match.group(0)
+    decoded = re.sub(r"%(?:25)*2[Ff]", "/", re.sub(r"%(?:25)*2[Bb]", "+", text))
+    if decoded != text:
+        return "<token>" if _looks_random(decoded) else text
+    segments = text.split("/")
+    first, last = 0, len(segments)
+    while first < last - 1 and _is_word_segment(segments[first]):
+        first += 1
+    while last - 1 > first and _is_word_segment(segments[last - 1]):
+        last -= 1
+    core = "/".join(segments[first:last])
+    if core != text:
+        if _LONG_TOKEN_CORE.fullmatch(core):
+            return text
+        if len(core) >= 16 and _looks_random(core):
+            prefix = "".join(s + "/" for s in segments[:first])
+            suffix = "".join("/" + s for s in segments[last:])
+            return f"{prefix}<token>{suffix}"
+    return "<token>" if _looks_random(text) else text
 
 
 def _pair_masker(match: re.Match[str]) -> str:
@@ -536,13 +700,19 @@ _RULES: list[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]]] = [
     (_INPUT_TAG, _mask_input_tag),
     (_MULTIPART_PART, _mask_multipart_part),
     (_JSON_PAIR, _mask_json_pair),
+    (_JS_PAIR, _mask_js_pair),
+    (_ENCODED_JSON_PAIR, _mask_encoded_json_pair),
     (_ENCODED_PAIR, _pair_masker),
     (_PLAIN_PAIR, _pair_masker),
     (_EMAIL, REDACTED),
     (_UUID, "<uuid>"),
+    # Before the long-token rule, so a base64 run is masked whole, not in pieces.
+    (_BASE64, _mask_base64),
     # After the JWT and UUID rules, so a JWT reads `<JWT>`, not three `<token>`s.
     (_LONG_TOKEN, "<token>"),
-    # After the long-token rule, so digits inside a token do not split it.
+    # After the long-token rule, so digits inside a token do not split it; before the
+    # phone rule, which would otherwise take a CPR number's last eight digits.
+    (_CPR, REDACTED),
     (_PHONE, REDACTED),
 ]
 
@@ -555,7 +725,8 @@ def scrub_text(text: str, secrets: Iterable[str] = ()) -> str:
     for spelling in sorted(spellings, key=len, reverse=True):
         text = text.replace(spelling, REDACTED)
     text = _mask_escaped_json(text)
-    text = _mask_quot_json(text)
+    for quot in _QUOTS:
+        text = _mask_quot_json(text, quot)
     text = _mask_keyed_containers(text)
     for pattern, repl in _RULES:
         text = pattern.sub(repl, text)
@@ -571,11 +742,16 @@ def scrub_json(value: object, *, secrets: Iterable[str] = ()) -> object:
 def _scrub_json(value: object, secrets: tuple[str, ...], context: str | None) -> object:
     if isinstance(value, dict):
         out: dict[object, object] = {}
+        node_value_mask = _node_value_mask(value)
         for key, item in value.items():
             if not isinstance(key, str):
                 out[key] = _scrub_json(item, secrets, context)
                 continue
             mask = _mask_for(key, context)
+            if mask is not None and _is_kept(key, item):
+                mask = None
+            if key == "value" and node_value_mask is not None:
+                mask = node_value_mask
             inner = _context_of(key) or context
             out[scrub_text(key, secrets)] = (
                 mask if mask is not None else _scrub_json(item, secrets, inner)
@@ -589,9 +765,25 @@ def _scrub_json(value: object, secrets: tuple[str, ...], context: str | None) ->
         # A known secret held as a number: a member number, say.
         if not _number_spellings(value).isdisjoint(secrets):
             return REDACTED
-        if isinstance(value, int) and _PHONE_NUMBER.fullmatch(str(value)):
+        if isinstance(value, int) and (
+            _PHONE_NUMBER.fullmatch(str(value)) or _CPR_NUMBER.fullmatch(str(value))
+        ):
             return REDACTED
     return value
+
+
+def _node_value_mask(node: dict[object, object]) -> str | None:
+    """The mask for `value` in an object that names its field in a sibling, as an Ory
+    UI node's attributes do (`{"name": "identifier", "type": "text", "value": ...}`):
+    the mask of that name, or `REDACTED` for a password or hidden field."""
+    if "value" not in node:
+        return None
+    name, kind = node.get("name"), node.get("type")
+    if isinstance(name, str) and (mask := _mask_for(name)) is not None:
+        return mask
+    if isinstance(kind, str) and kind.lower() in _MASKED_INPUT_TYPES:
+        return REDACTED
+    return None
 
 
 def _number_spellings(value: float) -> set[str]:
