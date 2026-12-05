@@ -208,13 +208,16 @@ class FakeCoop:
 
     def __init__(self) -> None:
         self.requests: list[RecordedRequest] = []
-        # Answer every request with this status (and an empty JSON body) when set.
+        # Answer every request with this status, and `fail_body` as JSON, when set.
         self.fail_with: int | None = None
+        self.fail_body: Any = {}
         # Answer refresh requests with 400 and this error when set.
         self.refresh_error: str | None = None
         self.omit_refresh_token = False
         self.token_delay = 0.0
         self.compress_receipts = False
+        # Answer every Bearer call with 401, whatever the token.
+        self.reject_bearer = False
         self.lists = _default_lists()
         self.receipts = _default_receipts()
         self._next_id = 3000
@@ -301,13 +304,13 @@ class FakeCoop:
             )
         )
         if self.fail_with is not None:
-            return web.json_response({}, status=self.fail_with)
+            return web.json_response(self.fail_body, status=self.fail_with)
         response: web.StreamResponse = await handler(request)
         return response
 
     def _authorized(self, request: web.Request) -> bool:
         scheme, _, token = request.headers.get("Authorization", "").partition(" ")
-        return scheme == "Bearer" and token in self._access_tokens
+        return not self.reject_bearer and scheme == "Bearer" and token in self._access_tokens
 
     async def _config(self, request: web.Request) -> web.Response:
         base = str(request.url.origin())
