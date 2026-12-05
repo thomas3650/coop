@@ -1010,8 +1010,9 @@ def test_masks_a_cpr_number(cpr: str) -> None:
     assert scrub_text(f"q=cpr%20{cpr}") == "q=cpr%20<redacted>"
 
 
-def test_masks_a_cpr_number_held_as_a_json_integer() -> None:
-    assert scrub_json({"x": int("1203" + "851234")}) == {"x": "<redacted>"}
+@pytest.mark.parametrize("cpr", ["1203" + "851234", "0501" + "851234"])
+def test_masks_a_cpr_number_held_as_a_json_integer(cpr: str) -> None:
+    assert scrub_json({"x": int(cpr)}) == {"x": "<redacted>"}
 
 
 @pytest.mark.parametrize(
@@ -1063,3 +1064,24 @@ def test_keeps_a_shopping_list_item_state_and_masks_an_oauth_state() -> None:
     assert scrub_json({"state": "abc" + "123xyz"}) == {"state": "<redacted>"}
     assert scrub_text('{"state": "Completed"}') == '{"state": "Completed"}'
     assert scrub_text('{"state": "rand' + 'om1"}') == '{"state": "<redacted>"}'
+
+
+def test_base64_rule_keeps_the_path_words_around_a_random_segment() -> None:
+    blob = base64.b64encode(bytes(range(200, 248))).decode()
+    url_text = f"see https://cdn.example.test/api/images/upload/item/{blob}/thumb"
+    assert (
+        scrub_text(url_text) == "see https://cdn.example.test/api/images/upload/item/<token>/thumb"
+    )
+
+
+def test_base64_rule_leaves_a_base64url_token_whole_for_the_long_token_rule() -> None:
+    token = base64.urlsafe_b64encode(bytes(range(200, 248))).decode()
+    assert "_" in token
+    out = scrub_url(f"https://cdn.example.test/v1/files/{token}?for=web")
+    assert out == "https://cdn.example.test/v1/files/<token>?for=web"
+
+
+def test_base64_rule_keeps_the_slash_after_a_masked_path_id() -> None:
+    blob = base64.b64encode(bytes(range(200, 248))).decode()
+    out = scrub_url(f"https://cdn.example.test/media/1234/{blob}(a100).png")
+    assert out == "https://cdn.example.test/media/<id>/<token>(a100).png"

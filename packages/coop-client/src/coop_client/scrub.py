@@ -303,13 +303,16 @@ _PHONE_NUMBER = re.compile(r"(?:45)?\d{8}")
 # and month is masked too; that only hides a value.
 _CPR_SHAPE = r"(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])\d{2}(?:-|%(?:25)*2D)?\d{4}"
 _CPR = re.compile(rf"(?:{_ENCODED_PUNCT_BEFORE}|(?<![\d+%])){_CPR_SHAPE}(?!\d)", re.IGNORECASE)
-_CPR_NUMBER = re.compile(r"(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])\d{6}")
+# As an integer, a CPR number whose day is 01–09 has lost its leading zero.
+_CPR_NUMBER = re.compile(r"(?:0?[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])\d{6}")
 # Standard base64, whose `+` and `/` split it into runs too short for `_LONG_TOKEN`:
-# 32 or more characters, `+` and `/` plain or encoded, then its padding. Masked only
-# when it reads as random (`_mask_base64`), so a path of words survives.
+# 32 or more characters, `+` and `/` plain or encoded, then its padding. Not a run
+# touching `_` or `-`: that is base64url, whole for `_LONG_TOKEN`, which a piece
+# masked here would split. Masked only when it reads as random (`_mask_base64`),
+# so a path of words survives.
 _BASE64 = re.compile(
     rf"(?:{_ENCODED_PUNCT_BEFORE}|(?<![A-Za-z0-9+/_%-]))"
-    r"(?:[A-Za-z0-9+/]|%(?:25)*2[BbFf]){32,}(?:=|%(?:25)*3D){0,2}"
+    r"(?:[A-Za-z0-9+/]|%(?:25)*2[BbFf]){32,}(?![A-Za-z0-9+/_-])(?:=|%(?:25)*3D){0,2}"
 )
 # `"key": value` in JSON percent-encoded once or more inside a URL or a form value:
 # the quote is `%22`, `%2522`, ...; the value a string up to its closing quote, or a
@@ -614,8 +617,17 @@ def _char_class(char: str) -> str:
     return "lower" if char.isalpha() else "other"
 
 
-def _mask_base64(match: re.Match[str]) -> str:
-    """`<token>` for a run that reads as random base64, else the run unchanged.
+# A path segment that reads as a word: `images`, `v1`, `getConfig`, `ChainImages`.
+_WORD_SEGMENT = re.compile(r"[A-Za-z][a-z]+(?:[A-Z][a-z]+)*\d{0,2}|[a-z]\d{1,2}")
+
+
+def _is_word_segment(segment: str) -> bool:
+    """True for an empty segment (a path's leading `/`) or one that reads as a word."""
+    return not segment or _WORD_SEGMENT.fullmatch(segment) is not None
+
+
+def _looks_random(run: str) -> bool:
+    """True if `run` reads as random base64.
 
     Random base64 changes character class between neighbours far more often than
     words do: a pair other than upper-then-lower (`Sh`) or same-class (`op`) counts,
@@ -623,10 +635,8 @@ def _mask_base64(match: re.Match[str]) -> str:
     of its length in such pairs, which `/v1/AppConfiguration/GetSettingsForUser`
     does not reach.
     """
-    run = re.sub(r"%(?:25)*2[Bb]", "+", match.group(0))
-    run = re.sub(r"%(?:25)*2[Ff]", "/", run)
     if "+" not in run and "/" not in run:
-        return match.group(0)
+        return False
     changes = 0
     for left, right in pairwise(run):
         a, b = _char_class(left), _char_class(right)
@@ -634,7 +644,28 @@ def _mask_base64(match: re.Match[str]) -> str:
             continue
         if a != b or a == "upper":
             changes += 1
-    return "<token>" if changes * 4 >= len(run) else match.group(0)
+    return changes * 4 >= len(run)
+
+
+def _mask_base64(match: re.Match[str]) -> str:
+    """`<token>` for the random core of the run, keeping the word-like path segments
+    at either end (`images/upload/` before an id), so a URL keeps its shape."""
+    text = match.group(0)
+    decoded = re.sub(r"%(?:25)*2[Ff]", "/", re.sub(r"%(?:25)*2[Bb]", "+", text))
+    if decoded != text:
+        return "<token>" if _looks_random(decoded) else text
+    segments = text.split("/")
+    first, last = 0, len(segments)
+    while first < last - 1 and _is_word_segment(segments[first]):
+        first += 1
+    while last - 1 > first and _is_word_segment(segments[last - 1]):
+        last -= 1
+    core = "/".join(segments[first:last])
+    if not _looks_random(core) or len(core) < 16:
+        return text
+    prefix = "".join(s + "/" for s in segments[:first])
+    suffix = "".join("/" + s for s in segments[last:])
+    return f"{prefix}<token>{suffix}"
 
 
 def _pair_masker(match: re.Match[str]) -> str:
