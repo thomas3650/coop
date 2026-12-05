@@ -16,5 +16,5 @@ What differs here:
 | A failed release | The zip is built by the releasing commit's own build step, so a fix to that step merged to `main` never reaches a re-run: like a bug in the release workflow, that version is not published. |
 | Bumping Home Assistant | There is no devcontainer image to bump. |
 | Bumping the client | Does not apply: the client ships inside the integration, and the manifest pins no client version. |
-| The PO flow and `way-of-working.md` | Do not apply. |
+| HA-NortecGo's PO flow and `way-of-working.md` | Do not apply; this repo uses its own [`way-of-working.md`](way-of-working.md). |
 | Required workflows | The release check's list of required workflows, enforced by its test against the workflows that run on `main`. `version-check` runs on PRs only. |

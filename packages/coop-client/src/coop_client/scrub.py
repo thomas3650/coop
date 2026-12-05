@@ -3,8 +3,8 @@
 By key, where a key is visible: parsed JSON (and JSON held in a string, one or more
 levels deep), headers, `application/x-www-form-urlencoded` and `multipart/form-data`
 bodies (and a multipart part in text), URL queries and fragments, `key%3Dvalue`
-pairs inside an encoded URL, `"key": value` and `key=value` in text, and `<input>`
-values. By shape only, everywhere else: a JWT, a
+pairs inside an encoded URL, `"key": value`, `&quot;key&quot;: value` and `key=value`
+in text, and `<input>` values. By shape only, everywhere else: a JWT, a
 bearer value, `idsrv*` and `.AspNetCore.*` cookie values, an email address, a
 Danish phone number, a UUID, a run of 32 or more base64url characters, and any
 secret the caller passes in. A value under a key outside the key set, in a shape
@@ -29,11 +29,13 @@ BINARY = "<binary>"
 
 # Keys masked whole, compared after `_normalise`; the parts and suffixes below
 # catch the rest of the redaction list.
-_SECRET_KEYS = frozenset({"codeverifier", "codechallenge", "description", "pwd", "sub"})
+_SECRET_KEYS = frozenset(
+    {"codeverifier", "codechallenge", "description", "loginhint", "pwd", "query", "sub"}
+)
 # A key containing any of these is masked whole, so `newPassword`, `otpCode`,
 # `client_secret`, `session_state`, `csrfToken`, `X-Unleash-Signature`, `api_key`,
-# `Proxy-Authorization`, `cookies`, `given_name`, `fornavn` and `cprNr` are caught
-# without a row each.
+# `Proxy-Authorization`, `cookies`, `given_name`, `streetAddress`, `dateOfBirth`,
+# `fornavn`, `kortnummer` and `cprNr` are caught without a row each.
 _SECRET_KEY_PARTS = (
     "password",
     "otp",
@@ -48,9 +50,11 @@ _SECRET_KEY_PARTS = (
     "email",
     "phone",
     "address",
+    "street",
+    "birth",
     "member",
-    # Danish: name, address, street, postcode, phone, mobile, member, password,
-    # date of birth, civil registration number, customer.
+    # Danish: name, address, street, postcode, phone, mobile, member, card number,
+    # password, date of birth, civil registration number, customer.
     "navn",
     "adresse",
     "vej",
@@ -59,6 +63,8 @@ _SECRET_KEY_PARTS = (
     "tlf",
     "mobil",
     "medlem",
+    "kortnummer",
+    "kortnr",
     "kodeord",
     "adgangskode",
     "fødselsdato",
@@ -66,17 +72,19 @@ _SECRET_KEY_PARTS = (
     "cpr",
     "kunde",
 )
-# A key ending in any of these is masked whole: the login form's `Input.Code` and
-# `TwoFactorCode`, `apiKey`, `clientKey`, `oauth_state`, `oidc_nonce`.
-# `code_challenge_method` and `keyboard` do not end in one, and stay visible.
-_SECRET_KEY_SUFFIXES = ("code", "key", "keys", "state", "nonce")
-# A key with one of these as a whole word is masked: `by` (Danish: town) in `by`,
-# `postnrBy` and `post_by`, not inside `standby`.
-_SECRET_KEY_WORDS = frozenset({"by"})
-# A key with one of the first parts and one of the second is a member identifier:
-# `customerNumber`, `contact_no`, `customer_ids.registered`.
-_MEMBER_PARTS = ("customer", "contact", "user")
-_MEMBER_ID_PARTS = ("id", "number", "no")
+# A key ending in any of these is masked whole: the login form's `Input.Code`,
+# `Input.Login` and `TwoFactorCode`, `engangskode`, `apiKey`, `clientKey`,
+# `oauth_state`, `oidc_nonce`. `code_challenge_method`, `keyboard` and `loginUrl`
+# do not end in one, and stay visible.
+_SECRET_KEY_SUFFIXES = ("code", "key", "keys", "state", "nonce", "login", "kode")
+# A key with one of these as a whole word is masked: `by` (Danish: town) and `kort`
+# (Danish: card), plus `city`, `pin` and `zip`, not inside `standby`, `capacity`,
+# `shopping`, `gzip` or `short`.
+_SECRET_KEY_WORDS = frozenset({"by", "city", "kort", "pin", "zip"})
+# A key with one of the first parts and one of the second is a member or card
+# identifier: `customerNumber`, `contact_no`, `customer_ids.registered`, `cardNum`.
+_MEMBER_PARTS = ("customer", "contact", "user", "card")
+_MEMBER_ID_PARTS = ("id", "number", "no", "num")
 # `token_type` holds the scheme name, not a token.
 _NOT_SECRET_KEYS = frozenset({"tokentype"})
 # A key ending in one of these holds an id: `listId`, `shoppingListId`, `customer_ids`.
@@ -147,29 +155,45 @@ def _mask_for(key: str, context: str | None = None) -> str | None:
 
 
 def _spellings(secret: str) -> set[str]:
-    """`secret` raw, percent-encoded, form-encoded and as written inside a JSON string."""
+    """`secret` raw, percent-encoded, form-encoded, HTML-escaped and as written inside a
+    JSON string."""
     return {
         secret,
         quote(secret, safe=""),
         quote(secret),
         quote_plus(secret),
+        html.escape(secret),
+        html.escape(secret, quote=False),
         json.dumps(secret)[1:-1],
         json.dumps(secret, ensure_ascii=False)[1:-1],
     }
 
 
+# Fixed-width lookbehind branches for a percent-encoded non-digit ASCII delimiter at
+# encoding depths 1–3 (`%20`, `%3D`, `%253D`, `%25252B`, ...), excluding `%25` (`%`,
+# the outer escape prefix) and `%30`–`%39` (ASCII digits).
+_ENCODED_PUNCT_BEFORE = "|".join(
+    f"(?<=%{prefix}{hex_byte})"
+    for prefix in ("", "25", "2525")
+    for hex_byte in ("2[0-46-9A-Fa-f]", "3[A-Fa-f]", "[457][0-9A-Fa-f]")
+)
 # A JWT or JWE: a base64url header starting `eyJ`, then dot-separated segments, any
 # of which may be empty. Without a dot, only when no base64url character precedes
 # it, since `eyJ` also occurs inside ordinary words.
 _JWT = re.compile(
     r"eyJ[A-Za-z0-9_-]{5,}(?:\.[A-Za-z0-9_-]*)+|(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{10,}"
 )
-# The scheme and its value split by whitespace, or by `+` or `%20` in a form or a URL.
-_BEARER = re.compile(r"\b(Bearer)(?:\s|\+|%20)+[^\s\"',;&]+", re.IGNORECASE)
-# The cookie's name, then `=` (`%3D`, `%253D` once or twice encoded), then its value up
+# The scheme and its value split by whitespace, or by `+` or encoded space/`+` in a
+# form or a URL, stopping before plain or percent-encoded delimiters.
+_BEARER = re.compile(
+    rf"(?:{_ENCODED_PUNCT_BEFORE}|\b)(Bearer)(?:\s|\+|%(?:25)*(?:20|2B))+"
+    r"(?:(?!%(?:25)*(?:26|22|27|3B))[^\s\"',;&<>])+",
+    re.IGNORECASE,
+)
+# The cookie's name, then `=` (`%3D`, `%253D`, ... when encoded), then its value up
 # to the end of the cookie or of a query pair, plain or encoded.
 _SESSION_COOKIE = re.compile(
-    r"((?:idsrv|\.AspNetCore\.)[^=;\s&%]*(?:=|%3D|%253D))(?:(?!%26|%2526)[^;\s\"'&])+",
+    r"((?:idsrv|\.AspNetCore\.)[^=;\s&%]*(?:=|%(?:25)*3D))(?:(?!%(?:25)*26)[^;\s\"'&<>])+",
     re.IGNORECASE,
 )
 # An `<input>` tag, a `>` inside a quoted attribute value included; if a quote never
@@ -186,6 +210,10 @@ _MASKED_INPUT_TYPES = frozenset({"password", "hidden"})
 # at depth 2.
 _ESCAPED_KEY = re.compile(r'(?<!\\)(\\+)"([^"\\]{1,100})\1"(\s*:\s*)')
 _ESCAPED_SCALAR = re.compile(r"[^,}\]\s\\]+")
+# `&quot;key&quot;: value` in HTML-attribute JSON, such as Razor `data-*` attributes.
+_QUOT = "&quot;"
+_QUOT_KEY = re.compile(r'(?<!\\)&quot;([^"\'&\\<]{1,100})&quot;(\s*:\s*)')
+_QUOT_SCALAR = re.compile(r'[^,}\]\s"\'<&]+')
 # One part of a `multipart/form-data` body in text: its headers, then its value up to
 # the next boundary line.
 _MULTIPART_PART = re.compile(
@@ -208,19 +236,26 @@ _ENCODED_PAIR = re.compile(
 )
 # `key=value` in a query, a fragment, a form body or a cookie.
 _PLAIN_PAIR = re.compile(r"(?<![A-Za-z0-9_.%-])([A-Za-z0-9_.-]+)(=)([^&\s;\"'<>#]+)")
-_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+(?:@|%40)[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+_EMAIL = re.compile(
+    rf"(?:{_ENCODED_PUNCT_BEFORE}|(?<![A-Za-z0-9._%+-]))"
+    r"(?:[A-Za-z0-9._+-]|%(?:25)*2B)+(?:@|%(?:25)*40)[A-Za-z0-9.-]+\.[A-Za-z]{2,}",
+    re.IGNORECASE,
+)
 _UUID = re.compile(
-    r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"
+    rf"(?:{_ENCODED_PUNCT_BEFORE}|\b)"
+    r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"
 )
 # A long hex or base64url run: an API key, an opaque token, a session id.
-_LONG_TOKEN = re.compile(r"(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{32,}=*")
+_LONG_TOKEN = re.compile(rf"(?:{_ENCODED_PUNCT_BEFORE}|(?<![A-Za-z0-9_%-]))[A-Za-z0-9_-]{{32,}}=*")
 # A Danish phone number: eight digits, run together, in pairs split by spaces or
-# hyphens, or in fours; with or without `+45`, `0045` or `45`. A space may be written
-# `+` or `%20`, and the `+` of `+45` `%2B`, as in a form or a URL. Not inside a longer
-# digit run, so timestamps and EANs survive.
+# hyphens, or in fours; with or without `+45`, `0045` or `45`. Separators and `+` may
+# be plain or percent-encoded, once or more, as in a form or `ReturnUrl`. Not inside
+# a longer digit run, so timestamps and EANs survive.
+_PHONE_SEP = r"(?:[ +-]|%(?:25)*(?:20|2B|2D))"
 _PHONE = re.compile(
-    r"(?<![\d+])(?:(?:\+|00|%2B)?45(?:[ +-]|%20)?)?"
-    r"(?:\d{8}|\d{2}(?:(?:[ +-]|%20)\d{2}){3}|\d{4}(?: |\+|%20)\d{4})(?!\d)",
+    rf"(?:{_ENCODED_PUNCT_BEFORE}|(?<![\d+]))"
+    rf"(?:(?:\+|00|%(?:25)*2B)?45{_PHONE_SEP}?)?"
+    rf"(?:\d{{8}}|\d{{2}}(?:{_PHONE_SEP}\d{{2}}){{3}}|\d{{4}}{_PHONE_SEP}\d{{4}})(?!\d)",
     re.IGNORECASE,
 )
 _PHONE_NUMBER = re.compile(r"(?:45)?\d{8}")
@@ -230,8 +265,8 @@ _CONTAINER_KEY = re.compile(r"([\"'])([^\"'\\]{1,100})\1(\s*:\s*)(?=[{\[])")
 def _mask_input_tag(match: re.Match[str]) -> str:
     """Mask every attribute whose name ends in `value` (`value`, `data-value`) of an
     input whose name is a masked key, or whose type is password or hidden. The tag
-    is read attribute by attribute, so text inside one attribute's value is never
-    taken for another attribute."""
+    is read attribute by attribute, so `value=` inside a quoted attribute is not
+    read as another attribute."""
     tag = match.group(0)
     attributes = list(_TAG_ATTRIBUTE.finditer(tag, len("<input"), len(tag) - 1))
 
@@ -379,6 +414,71 @@ def _mask_escaped_json(text: str) -> str:
     return "".join(out)
 
 
+def _quot_string_end(text: str, start: int) -> int:
+    """The index after a `&quot;`-quoted JSON string whose content starts at `start`,
+    or before an unescaped raw `"` or `'` if the enclosing HTML attribute closes first."""
+    index = start
+    while index < len(text):
+        if text.startswith(_QUOT, index):
+            if _backslashes_before(text, index) % 2 == 0:
+                return index + len(_QUOT)
+            index += len(_QUOT)
+            continue
+        if text[index] in "\"'" and _backslashes_before(text, index) % 2 == 0:
+            return index
+        index += 1
+    return len(text)
+
+
+def _quot_container_end(text: str, start: int) -> int:
+    """`_container_end` for `&quot;`-quoted JSON inside an HTML attribute."""
+    depth = 0
+    index = start
+    while index < len(text):
+        if text.startswith(_QUOT, index):
+            index = _quot_string_end(text, index + len(_QUOT))
+            continue
+        char = text[index]
+        if char in "\"'" and _backslashes_before(text, index) % 2 == 0:
+            return index
+        if char in "{[":
+            depth += 1
+        elif char in "}]":
+            depth -= 1
+            if depth == 0:
+                return index + 1
+        index += 1
+    return len(text)
+
+
+def _quot_value_end(text: str, start: int) -> int | None:
+    if text.startswith(_QUOT, start):
+        return _quot_string_end(text, start + len(_QUOT))
+    if text.startswith(("{", "["), start):
+        return _quot_container_end(text, start)
+    scalar = _QUOT_SCALAR.match(text, start)
+    return scalar.end() if scalar is not None else None
+
+
+def _mask_quot_json(text: str) -> str:
+    """Mask the value, string, scalar or container, under a masked key in `&quot;`-quoted
+    JSON inside an HTML attribute."""
+    out: list[str] = []
+    position = 0
+    while (found := _QUOT_KEY.search(text, position)) is not None:
+        key, _colon = found.groups()
+        mask = _mask_for(key)
+        end = _quot_value_end(text, found.end()) if mask is not None else None
+        if mask is None or end is None:
+            out.append(text[position : found.end()])
+            position = found.end()
+            continue
+        out.append(text[position : found.end()] + f"{_QUOT}{mask}{_QUOT}")
+        position = end
+    out.append(text[position:])
+    return "".join(out)
+
+
 def _mask_containers(
     text: str, key: re.Pattern[str], end: Callable[[str, int], int], quote: str
 ) -> str:
@@ -443,6 +543,7 @@ def scrub_text(text: str, secrets: Iterable[str] = ()) -> str:
     for spelling in sorted(spellings, key=len, reverse=True):
         text = text.replace(spelling, REDACTED)
     text = _mask_escaped_json(text)
+    text = _mask_quot_json(text)
     text = _mask_keyed_containers(text)
     for pattern, repl in _RULES:
         text = pattern.sub(repl, text)

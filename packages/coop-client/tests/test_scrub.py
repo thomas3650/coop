@@ -4,7 +4,9 @@ The fake secrets are assembled at runtime so that no literal in this file has th
 shape of a real credential.
 """
 
+import html
 import json
+import time
 from urllib.parse import quote, quote_plus
 
 import pytest
@@ -723,3 +725,198 @@ def test_escaped_container_ends_where_a_shallower_string_closes() -> None:
 )
 def test_a_repeated_name_or_type_attribute_still_masks(tag: str) -> None:
     assert "pw-s3cr3t" not in scrub_text(tag)
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "login_hint",
+        "loginHint",
+        "query",
+        "login",
+        "Input.Login",
+        "userLogin",
+        "kode",
+        "engangskode",
+        "smsKode",
+        "pinkode",
+        "bekræftelseskode",
+        "sikkerhedskode",
+        "street",
+        "streetAddress",
+        "birthdate",
+        "birth_date",
+        "dateOfBirth",
+        "kortnummer",
+        "kortnr",
+        "pin",
+        "Input.Pin",
+        "pinCode",
+        "city",
+        "homeCity",
+        "zip",
+        "zipCode",
+        "kort",
+        "bonusKort",
+        "medlemsKort",
+        "cardNumber",
+        "card_no",
+        "cardNum",
+        "paymentCardNumber",
+    ],
+)
+def test_masks_login_danish_code_address_birth_card_and_query_keys(key: str) -> None:
+    assert scrub_json({key: "v-s3cr3t"}) == {key: "<redacted>"}
+
+
+def test_masks_autocomplete_query_parameter() -> None:
+    out = scrub_url("https://api.example.test/v1/auto-complete?query=havregryn&limit=5")
+    assert out == "https://api.example.test/v1/auto-complete?query=<redacted>&limit=5"
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "loginUrl",
+        "logoutEndpoint",
+        "shopping",
+        "capacity",
+        "gzip",
+        "short",
+        "cardType",
+        "discard",
+    ],
+)
+def test_non_secret_keys_sharing_substrings_stay_visible(key: str) -> None:
+    assert scrub_json({key: "visible"}) == {key: "visible"}
+
+
+def test_masks_known_secret_when_html_escaped_with_or_without_quotes() -> None:
+    secret = 'pa&ss<w>"' + "'1"
+    assert scrub_text(f"<p>{html.escape(secret)}</p>", secrets=[secret]) == "<p><redacted></p>"
+    assert (
+        scrub_text(f"<p>{html.escape(secret, quote=False)}</p>", secrets=[secret])
+        == "<p><redacted></p>"
+    )
+
+
+def test_masks_phone_after_percent_encoded_delimiters_and_inside_return_urls() -> None:
+    assert scrub_text("?note=ring%2012345678&k=1") == "?note=ring%20<redacted>&k=1"
+    assert scrub_text("%2212345678%22") == "%22<redacted>%22"
+    assert (
+        scrub_text("note%3D12%2B34%2B56%2B78%26keep%3Dkpvisible")
+        == "note%3D<redacted>%26keep%3Dkpvisible"
+    )
+    assert (
+        scrub_text("note%253D12%252B34%252B56%252B78%2526keep%253Dkpvisible")
+        == "note%253D<redacted>%2526keep%253Dkpvisible"
+    )
+    assert (
+        scrub_text("note%253D%25252B45%252D12%252D34%252D56%252D78%2526keep%253D1")
+        == "note%253D<redacted>%2526keep%253D1"
+    )
+    assert scrub_text("%3112345678") == "%3112345678"
+
+
+def test_masks_bearer_cookie_uuid_and_long_token_after_percent_encoded_delimiters() -> None:
+    assert (
+        scrub_text("note%3DBearer%2Bbr7tok%26keep%3Dkpvisible")
+        == "note%3DBearer <token>%26keep%3Dkpvisible"
+    )
+    assert (
+        scrub_text("note%253DBearer%252Bbr7tok%2526keep%253Dkpvisible")
+        == "note%253DBearer <token>%2526keep%253Dkpvisible"
+    )
+    assert (
+        scrub_text("note%253Didsrv%25253Dck7val%2526keep%253Dkpvisible")
+        == "note%253Didsrv%25253D<redacted>%2526keep%253Dkpvisible"
+    )
+    assert (
+        scrub_text("note%3D123e4567-e89b-12d3-a456-426614174000%26keep%3Dkpvisible")
+        == "note%3D<uuid>%26keep%3Dkpvisible"
+    )
+    assert scrub_text(f"note%3D{_LONG}%26keep%3Dkpvisible") == "note%3D<token>%26keep%3Dkpvisible"
+    assert (
+        scrub_text(f"note%253D{_LONG}%2526keep%253Dkpvisible")
+        == "note%253D<token>%2526keep%253Dkpvisible"
+    )
+
+
+def test_masks_html_quot_json_pairs_scalars_and_containers() -> None:
+    assert (
+        scrub_text(
+            '<div data-cfg="{&quot;password&quot;: &quot;pw-s3cr3t&quot;, &quot;keep&quot;: &quot;kpvisible&quot;}"></div>'
+        )
+        == '<div data-cfg="{&quot;password&quot;: &quot;<redacted>&quot;, &quot;keep&quot;: &quot;kpvisible&quot;}"></div>'
+    )
+    assert (
+        scrub_text(
+            r'<div data-cfg="{&quot;password&quot;: &quot;ab\&quot;cd&quot;, &quot;keep&quot;: &quot;kpvisible&quot;}"></div>'
+        )
+        == '<div data-cfg="{&quot;password&quot;: &quot;<redacted>&quot;, &quot;keep&quot;: &quot;kpvisible&quot;}"></div>'
+    )
+    assert (
+        scrub_text(
+            r'<div data-cfg="{&quot;password&quot;: &quot;ab\\&quot;, &quot;keep&quot;: &quot;kpvisible&quot;}"></div>'
+        )
+        == '<div data-cfg="{&quot;password&quot;: &quot;<redacted>&quot;, &quot;keep&quot;: &quot;kpvisible&quot;}"></div>'
+    )
+    assert (
+        scrub_text('<div data-cfg="{&quot;memberNumber&quot;: 12345, &quot;keep&quot;: 1}"></div>')
+        == '<div data-cfg="{&quot;memberNumber&quot;: &quot;<redacted>&quot;, &quot;keep&quot;: 1}"></div>'
+    )
+    assert (
+        scrub_text(
+            r'<div data-cfg="{&quot;member&quot;: {&quot;note&quot;: &quot;a\&quot;} Hidden&quot;}, &quot;keep&quot;: 1}"></div>'
+        )
+        == '<div data-cfg="{&quot;member&quot;: &quot;<redacted>&quot;, &quot;keep&quot;: 1}"></div>'
+    )
+    assert (
+        scrub_text(
+            r'<div data-cfg="{&quot;member&quot;: {&quot;note&quot;: &quot;a\\&quot;}, &quot;keep&quot;: 1}"></div>'
+        )
+        == '<div data-cfg="{&quot;member&quot;: &quot;<redacted>&quot;, &quot;keep&quot;: 1}"></div>'
+    )
+
+
+def test_truncated_html_quot_json_stops_before_enclosing_attribute_quote() -> None:
+    out_double = scrub_text(
+        '<div data-cfg="{&quot;password&quot;: &quot;ab-s3cr3t" data-keep="kpvisible"></div>'
+    )
+    assert "ab-s3cr3t" not in out_double
+    assert out_double.endswith('" data-keep="kpvisible"></div>')
+
+    out_single = scrub_text(
+        "<div data-cfg='{&quot;password&quot;: &quot;ab-s3cr3t' data-keep='kpvisible'></div>"
+    )
+    assert "ab-s3cr3t" not in out_single
+    assert out_single.endswith("' data-keep='kpvisible'></div>")
+
+    out_container_str = scrub_text(
+        '<div data-cfg="{&quot;address&quot;: {&quot;street&quot;: &quot;Hidden" data-keep="kpvisible"></div>'
+    )
+    assert "Hidden" not in out_container_str
+    assert out_container_str.endswith('" data-keep="kpvisible"></div>')
+
+    out_container_scalar = scrub_text(
+        '<div data-cfg="{&quot;address&quot;: {&quot;street&quot;: 1" data-keep="kpvisible"></div>'
+    )
+    assert "street" not in out_container_scalar
+    assert out_container_scalar.endswith('" data-keep="kpvisible"></div>')
+
+
+def test_masks_double_encoded_and_plus_tagged_email() -> None:
+    assert (
+        scrub_text("note%253Dsome.one%2540example.dk%2526k%253D1")
+        == "note%253D<redacted>%2526k%253D1"
+    )
+    assert scrub_text("note=some.one%2Btag%40example.dk&k=1") == "note=<redacted>&k=1"
+
+
+def test_email_rule_does_not_backtrack_quadratically_without_at_sign() -> None:
+    payload = "A+" * 25_000
+    started = time.perf_counter()
+    out = scrub_text(payload)
+    elapsed = time.perf_counter() - started
+    assert out == payload
+    assert elapsed < 0.5
