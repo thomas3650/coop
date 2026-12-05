@@ -1,0 +1,202 @@
+"""The Coop login from a browser: the link to open, the addresses the owner pastes back, and the
+code exchange.
+
+The login hands back to the app twice, through addresses a desktop browser cannot open. The owner
+pastes the address the browser stopped at; `read_pasted_address` answers with the next address to
+open in the same browser, or with the code. It never sends anything.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import secrets
+import string
+import time
+from base64 import urlsafe_b64encode
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from urllib.parse import parse_qs, urlencode, urlsplit
+
+import aiohttp
+
+from coop_client import _http
+from coop_client.config import RemoteConfiguration
+from coop_client.errors import BadRedirectAddress, TemporaryFailure
+from coop_client.tokens import Tokens, tokens_from_answer
+
+# The host of Coop's login pages, where the authorize request sends the browser, and the address
+# the login page hands MitID through. Neither is in the remote configuration.
+LOGIN_PAGE_HOST = "idp.coopdk.lobyco.net"
+MITID_HAND_OFF_HOST = "app.coop.dk"
+MITID_HAND_OFF_PATH = "/mitid-authentication"
+APP_SCHEME = "coop-member"
+
+_ALNUM = string.ascii_letters + string.digits
+_UNRESERVED = _ALNUM + "-._~"
+
+
+def _random(alphabet: str, length: int) -> str:
+    return "".join(secrets.choice(alphabet) for _ in range(length))
+
+
+def new_installation_id() -> str:
+    """A new installation id: 22 random letters and digits, made once at setup."""
+    return _random(_ALNUM, 22)
+
+
+@dataclass(frozen=True)
+class LoginRequest:
+    """One login attempt: the `url` to open, and what is needed to finish it."""
+
+    url: str = field(repr=False)
+    state: str = field(repr=False)
+    nonce: str = field(repr=False)
+    code_verifier: str = field(repr=False)
+
+
+@dataclass(frozen=True)
+class OpenNext:
+    """Open this address next, in the same browser."""
+
+    url: str = field(repr=False)
+
+
+@dataclass(frozen=True)
+class Code:
+    """The login's authorization code, read from the final address."""
+
+    code: str = field(repr=False)
+
+
+def begin_login(config: RemoteConfiguration, installation_id: str) -> LoginRequest:
+    """The authorize link, with the parameters the app sends, S256 PKCE, a new state and nonce."""
+    state = _random(_ALNUM, 12)
+    nonce = _random(_UNRESERVED, 32)
+    verifier = _random(_UNRESERVED, 64)
+    challenge = urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest())
+    params = {
+        "response_type": "code",
+        "scope": config.scope,
+        "audience": " ".join(config.audiences),
+        "client_id": config.client_id,
+        "redirect_uri": config.redirect_uri,
+        "state": state,
+        "nonce": nonce,
+        "code_challenge": challenge.rstrip(b"=").decode("ascii"),
+        "code_challenge_method": "S256",
+        "app_installation_id": installation_id,
+        "hideHeader": "true",
+    }
+    url = f"{config.authorization_endpoint}?{urlencode(params)}"
+    return LoginRequest(url=url, state=state, nonce=nonce, code_verifier=verifier)
+
+
+def _one(query: dict[str, list[str]], key: str) -> str | None:
+    """The parameter's value if it appears exactly once and is not empty."""
+    values = query.get(key)
+    if values is None or len(values) != 1 or not values[0]:
+        return None
+    return values[0]
+
+
+def _bad(reason: str) -> BadRedirectAddress:
+    # The reason is fixed text: the pasted address carries a code and a state, so no part of it
+    # goes into the message.
+    return BadRedirectAddress(reason)
+
+
+def read_pasted_address(
+    config: RemoteConfiguration, login: LoginRequest, pasted_address: str
+) -> OpenNext | Code:
+    """What to do with an address the owner pasted from the browser."""
+    return _read(config, login, pasted_address.strip(), unwrap=True)
+
+
+def _read(
+    config: RemoteConfiguration, login: LoginRequest, address: str, *, unwrap: bool
+) -> OpenNext | Code:
+    parts = urlsplit(address)
+    query = parse_qs(parts.query, keep_blank_values=True)
+    redirect = urlsplit(config.redirect_uri)
+
+    if (parts.scheme, parts.netloc, parts.path) == (
+        redirect.scheme,
+        redirect.netloc,
+        redirect.path,
+    ):
+        if "error" in query:
+            raise _bad("the login ended with an error; start again")
+        if _one(query, "state") != login.state:
+            raise _bad("the address is not from this login; start again")
+        code = _one(query, "code")
+        if code is None:
+            raise _bad("the address carries no code")
+        return Code(code)
+
+    if (parts.scheme, parts.netloc, parts.path) == (
+        "https",
+        MITID_HAND_OFF_HOST,
+        MITID_HAND_OFF_PATH,
+    ):
+        target = _one(query, "url") or ""
+        found = urlsplit(target)
+        if (found.scheme, found.netloc) != ("https", LOGIN_PAGE_HOST):
+            raise _bad("the MitID hand-off points somewhere unexpected")
+        return OpenNext(target)
+
+    if (parts.scheme, parts.netloc, parts.path) == (APP_SCHEME, "callback", "/mitid-result"):
+        return OpenNext(_checked_return_url(config, login, _one(query, "returnUrl") or ""))
+
+    if unwrap and (parts.scheme, parts.netloc) == ("https", LOGIN_PAGE_HOST):
+        # A login page that links on to one of the hand-backs above: follow what it hands on.
+        inner = _one(query, "redirect_url")
+        if inner is not None:
+            return _read(config, login, inner, unwrap=False)
+
+    raise _bad("this is not an address of the login")
+
+
+def _checked_return_url(config: RemoteConfiguration, login: LoginRequest, url: str) -> str:
+    """The hand-back's return address, if it is this login's own authorize request."""
+    found = urlsplit(url)
+    authorize = urlsplit(config.authorization_endpoint)
+    if (found.scheme, found.netloc, found.path) != (
+        authorize.scheme,
+        authorize.netloc,
+        authorize.path,
+    ):
+        raise _bad("the hand-back does not return to the login")
+    query = parse_qs(found.query, keep_blank_values=True)
+    if (
+        _one(query, "client_id") != config.client_id
+        or _one(query, "redirect_uri") != config.redirect_uri
+        or _one(query, "state") != login.state
+    ):
+        raise _bad("the hand-back is not this login's; start again")
+    if _one(query, "login_verifier") is None:
+        raise _bad("the hand-back carries no login verifier")
+    return url
+
+
+async def finish_login(
+    http: aiohttp.ClientSession,
+    config: RemoteConfiguration,
+    login: LoginRequest,
+    code: Code,
+    *,
+    now: Callable[[], float] = time.time,
+) -> Tokens:
+    """Exchange the code for the session's tokens."""
+    form = {
+        "grant_type": "authorization_code",
+        "code": code.code,
+        "client_id": config.client_id,
+        "code_verifier": login.code_verifier,
+        "redirect_uri": config.redirect_uri,
+    }
+    status, answer = await _http.post_form(http, config.token_endpoint, form)
+    if status == 200:
+        return tokens_from_answer(answer, now())
+    if status == 400 and isinstance(answer, dict) and answer.get("error") == "invalid_grant":
+        raise _bad("Coop refused the code; it may have expired. Start again")
+    raise TemporaryFailure(f"the code exchange answered {status}")
