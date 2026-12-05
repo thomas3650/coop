@@ -58,6 +58,12 @@ Format:
 
 ### D7: One integration holds the Coop session and the MCP server
 - **Date:** 2026-12-05 · **Status:** active
-- **Decision:** The Home Assistant custom integration owns the Coop session, the to-do entity, the refresh button and an MCP endpoint on Home Assistant's own HTTP server, behind a token of its own that reaches only the Coop tools. No HA App, and no registration with Home Assistant's built-in MCP Server.
+- **Decision:** The Home Assistant custom integration owns the Coop session and an MCP endpoint on Home Assistant's own HTTP server, behind a token of its own that reaches only the Coop tools. Version 1 is the MCP endpoint alone; the to-do entity and the refresh button come later in the same integration. No HA App, and no registration with Home Assistant's built-in MCP Server.
 - **Why:** Agents are the main use case, and Claude's cloud connectors need a public HTTPS address that the owner's Home Assistant already has; an App would need a second way in and twice the parts, and Home Assistant's built-in MCP Server serves an integration's tools only to admin users, whose token controls the whole house.
 - **Source:** [#27](https://github.com/thomas3650/coop/issues/27), [the 2026-12-05 spec](superpowers/specs/2026-12-05-home-assistant-and-mcp-server.md)
+
+### D8: Receipts read through the MCP server
+- **Date:** 2026-12-05 · **Status:** active
+- **Decision:** Agents read the owner's latest 25 receipts and one receipt's parsed lines through two MCP tools. Read only; the app's view of the page is parsed, the sums must agree or the receipt is unparsed; the member number, transaction numbers, payment and address are dropped; a parsed receipt is cached because it never changes.
+- **Why:** The owner wants agents to answer what was bought and what it cost; the latest 25 are all the app's captured call gives without a guessed request.
+- **Source:** [the receipts spec](superpowers/specs/2026-12-05-receipts.md), [R-RECEIPT-1](requirements.md#r-receipt-1)

@@ -23,3 +23,6 @@ said with **(owner)**: it outweighs what a session found out.
 - 2026-10-20 **(owner)**: The agent asks the owner to approve each plan before it is executed.
 - 2026-10-20 **(owner)**: Implementation goes to subagents by default; a small task is done natively.
 - 2026-12-05 **(owner)**: The first thing to build is the Coop login working: the one-time browser login, the code exchange and the refresh ([#25](https://github.com/thomas3650/coop/issues/25)), before Home Assistant and the MCP server.
+- 2026-12-05 **(owner)**: Version 1 is the MCP server only, on a Coop client that does the work; Home Assistant entities come later on the same client. Every read calls Coop: no caching, except a parsed receipt, which never changes. No cap on calls for now; several items are added in one call. Receipts are in.
+- 2026-12-05 **(owner)**: The agent takes version 1 from the specs to a PR ready to try in a dev Home Assistant without stopping for each approval; the owner then tests it there. Requests to the real Coop still need a fresh yes.
+- 2026-12-05 **(owner)**: Every unit test uses a mock of Coop; only manual tests use the real Coop.
