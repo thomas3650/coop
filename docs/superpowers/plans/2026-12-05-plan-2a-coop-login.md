@@ -87,8 +87,9 @@ stopped at, as often as needed, and the client answers with what to do next:
 | `https://mobile-app/auth-redirect?code=…&state=…` | `Code`, when `state` matches |
 | Anything else, or an `error=` parameter | `BadRedirectAddress` |
 
-What a desktop browser actually does at these addresses is [Unknown 8](../../api.md#unknowns); Task 6
-finds out. The browser only ever opens the addresses the app's own web view and tab opened.
+MitID itself already worked across devices in the capture: the emulator's browser showed a QR code, which
+the owner scanned and approved with the MitID app on their phone. What a desktop browser does at the two
+hand-back addresses is [Unknown 8](../../api.md#unknowns); Task 6 finds out. The browser only ever opens the addresses the app's own web view and tab opened.
 
 ## Tasks
 
@@ -189,8 +190,8 @@ address does not lead on to `https://mobile-app/auth-redirect` carrying `code` a
 - [ ] **Step 4:** The owner runs `uv run python scripts/coop_login.py` in their own terminal. The agent does not
   read `config/.dev-credentials`.
 - [ ] **Step 5:** The owner checks their phone is still logged in. Write a dated research file under
-  `docs/research/`: what was sent, each address the desktop browser stopped at (host and path only), how MitID
-  asked for approval (a push or a QR code), and the phone's state; no values. Answer Unknown 8 in `api.md`. Add its row to
+  `docs/research/`: what was sent, each address the desktop browser stopped at (host and path only), whether MitID
+  showed a QR code as in the capture, and the phone's state; no values. Answer Unknown 8 in `api.md`. Add its row to
   `docs/research/README.md`.
 
 ### Task 7: The session and the refresh

@@ -60,8 +60,9 @@ app's web view and a Chrome tab:
 | 3 | Chrome tab | MitID's web client starts the MitID app's approval and polls until it is approved. The tab then goes back through Signicat to the login page's `signin-signicat-mitid`, and lands on `ui/login/coopdk-login/deep-link-confirmation`, whose `redirect_url` is `coop-member://callback/mitid-result?returnUrl=…`. `returnUrl` is `oauth2/auth` with the login's own parameters plus a `login_verifier` |
 | 4 | Web view | The next request is that `returnUrl`, in the web view: the app caught `coop-member://`. Hydra answers with the consent step, then the **303** to `https://mobile-app/auth-redirect?code=…` |
 
-The login started in the web view and finished there; only MitID ran in the Chrome tab, and the
-approval happened on another device, the owner's phone, while the tab polled.
+The login started in the web view and finished there; only MitID ran in the Chrome tab. The approval
+happened on another device: the tab showed a QR code, the owner scanned it with the MitID app on their phone
+and approved there, while the tab polled (the owner's account, 2026-12-05).
 
 ## Other calls seen
 
