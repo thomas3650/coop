@@ -28,8 +28,9 @@ From [the first capture](../../research/2026-12-05-first-capture.md):
   browser login and for a re-login after a refused refresh; Home Assistant never logs in on its own
   (owner, 2026-12-05). [R-SETUP-1](../../requirements.md#r-setup-1) is reworded to say so.
 - The redirect URI is `https://mobile-app/auth-redirect`, an https URL on a host that does not resolve. A
-  desktop browser stops there with an error page and the address bar holds the `code`, so "log in in a browser,
-  paste back the address it ends on" works.
+  desktop browser is expected to stop there with an error page and the `code` in its address bar, so "log in in
+  a browser, paste back the address it ends on" is expected to work. The capture did not show how the MitID step
+  hands back to the login, so Plan 2A's live login proves it before Home Assistant is built on it.
 - One `Bearer` token covers the shopping list; a second session did not log the phone out.
 
 ## The decision: one custom integration (option A)
@@ -131,8 +132,8 @@ delete directly, without checking that the entity supports delete. So:
 As the phase 1 spec's §4, with what the capture settled:
 
 1. The config flow shows the authorization link. The owner logs in in a browser, with email and MitID.
-2. The browser stops at `https://mobile-app/auth-redirect?…` with an error page. The owner pastes that address
-   into the flow, which takes the `code` from it and exchanges it.
+2. The browser stops at `https://mobile-app/auth-redirect?…` with an error page (to be proven by Plan 2A's live
+   login). The owner pastes that address into the flow, which takes the `code` from it and exchanges it.
 3. One list: it is used. Several: the owner picks one.
 4. The MCP token is created later, from the options, only if the owner wants the endpoint.
 
