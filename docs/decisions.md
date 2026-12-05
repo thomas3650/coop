@@ -55,3 +55,9 @@ Format:
 - **Source:** [2026-12-02 hub review alignment spec](superpowers/specs/2026-12-02-hub-review-alignment-design.md) and [`releasing.md`](releasing.md)
 - Differs from the hub: P-CI-11 (as of hub practice dated 2026-11-16)
 - Differs from the hub: P-CI-12 (as of hub practice dated 2026-11-16)
+
+### D7: One integration holds the Coop session and the MCP server
+- **Date:** 2026-12-05 · **Status:** active
+- **Decision:** The Home Assistant custom integration owns the Coop session, the to-do entity, the refresh button and an MCP endpoint on Home Assistant's own HTTP server, behind a token of its own that reaches only the Coop tools. No HA App, and no registration with Home Assistant's built-in MCP Server.
+- **Why:** Agents are the main use case, and Claude's cloud connectors need a public HTTPS address that the owner's Home Assistant already has; an App would need a second way in and twice the parts, and Home Assistant's built-in MCP Server serves an integration's tools only to admin users, whose token controls the whole house.
+- **Source:** [#27](https://github.com/thomas3650/coop/issues/27), [the 2026-12-05 spec](superpowers/specs/2026-12-05-home-assistant-and-mcp-server.md)
