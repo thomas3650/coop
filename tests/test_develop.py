@@ -14,4 +14,4 @@ def test_develop_setup_only_links_the_integration() -> None:
     link = _ROOT / "config/custom_components/coop_dk"
     assert link.is_symlink()
     assert link.resolve() == (_ROOT / "custom_components/coop_dk").resolve()
-    assert (_ROOT / "config/configuration.yaml").read_text().startswith("default_config:")
+    assert (_ROOT / "config/configuration.yaml").read_text().startswith("frontend:")
