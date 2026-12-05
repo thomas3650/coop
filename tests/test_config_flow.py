@@ -2,6 +2,7 @@
 the MCP token in the options."""
 
 import hashlib
+import logging
 from typing import Any
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
@@ -35,6 +36,17 @@ def _custom_integrations(enable_custom_integrations: None) -> None:
     """Let Home Assistant load integrations from custom_components."""
 
 
+# Loggers of the test rig, not of Home Assistant or the integration: the fake Coop's access log
+# records the test's own visit to the login link, and the test harness logs its mock storage.
+_RIG_LOGGERS = ("aiohttp.access", "pytest_homeassistant_custom_component")
+
+
+def home_assistant_log(caplog: pytest.LogCaptureFixture) -> str:
+    return "\n".join(
+        record.getMessage() for record in caplog.records if not record.name.startswith(_RIG_LOGGERS)
+    )
+
+
 async def start(hass: HomeAssistant, config_url: str) -> dict[str, Any]:
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
     assert result["type"] is FlowResultType.FORM
@@ -60,8 +72,13 @@ async def paste(hass: HomeAssistant, flow_id: str, address: str) -> dict[str, An
 
 
 async def test_the_whole_setup_with_one_list(
-    hass: HomeAssistant, ha_http: aiohttp.ClientSession, config_url: str, fake: FakeCoop
+    hass: HomeAssistant,
+    ha_http: aiohttp.ClientSession,
+    config_url: str,
+    fake: FakeCoop,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
+    caplog.set_level(logging.DEBUG)
     result = await start(hass, config_url)
     link = result["description_placeholders"]["link"]
 
@@ -89,6 +106,11 @@ async def test_the_whole_setup_with_one_list(
     assert result["result"].options == {}
     await hass.async_block_till_done()
     assert result["result"].state is ConfigEntryState.LOADED
+    code = parse_qs(urlsplit(address).query)["code"][0]
+    logged = home_assistant_log(caplog)
+    for secret in (link, hand_off, next_page, address, code, *data.values()):
+        if isinstance(secret, str) and len(secret) > 12:
+            assert secret not in logged
     # The code exchange and the lists; loading the entry sends nothing more.
     assert [(r.method, r.path) for r in fake.requests] == [
         ("POST", "/oauth2/token"),
@@ -268,8 +290,13 @@ async def create_token(hass: HomeAssistant, entry: MockConfigEntry) -> str:
 
 
 async def test_the_options_keep_only_the_token_digest(
-    hass: HomeAssistant, ha_http: aiohttp.ClientSession, config_url: str, fake: FakeCoop
+    hass: HomeAssistant,
+    ha_http: aiohttp.ClientSession,
+    config_url: str,
+    fake: FakeCoop,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
+    caplog.set_level(logging.DEBUG)
     entry = entry_for(fake, config_url)
     entry.add_to_hass(hass)
 
@@ -288,3 +315,6 @@ async def test_the_options_keep_only_the_token_digest(
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options == {}
+    logged = home_assistant_log(caplog)
+    assert first not in logged
+    assert second not in logged

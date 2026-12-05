@@ -173,13 +173,13 @@ class Hub:
 
         Its summary comes from the last receipt list; an id not there reads the list once more.
         """
-        async with self._lock:
+
+        async def operation(clients: _Clients) -> ParsedReceipt | UnparsedReceipt:
+            # Checked with the lock held, so parallel asks for one receipt fetch it once.
             cached = self._receipts.get(receipt_id)
             if cached is not None:
                 self._receipts.move_to_end(receipt_id)
                 return cached
-
-        async def operation(clients: _Clients) -> ParsedReceipt | UnparsedReceipt:
             summary = self._summaries.get(receipt_id)
             if summary is None:
                 await self._list_receipts(clients)

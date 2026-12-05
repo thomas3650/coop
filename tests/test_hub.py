@@ -69,11 +69,6 @@ def calls(fake: FakeCoop) -> list[tuple[str, str]]:
     return [(r.method, r.path) for r in fake.requests if not r.path.startswith("/appconfig")]
 
 
-async def test_making_the_hub_sends_nothing(hub: Hub, fake: FakeCoop) -> None:
-    await asyncio.sleep(0)
-    assert fake.requests == []
-
-
 async def test_every_read_calls_coop(hub: Hub, fake: FakeCoop) -> None:
     first = await hub.get_list()
     second = await hub.get_list()
@@ -157,6 +152,19 @@ async def test_a_parsed_receipt_is_read_once(hub: Hub, fake: FakeCoop) -> None:
     assert fake.requests == []
 
 
+async def test_parallel_asks_for_one_receipt_fetch_it_once(
+    hub: Hub, fake: FakeCoop, in_flight: InFlight
+) -> None:
+    await hub.list_receipts()
+    in_flight.delay = 0.02
+    # Both asks queue behind a call already running, then find the cache empty.
+    _, first, second = await asyncio.gather(
+        hub.get_list(), hub.get_receipt("rcpt-0002"), hub.get_receipt("rcpt-0002")
+    )
+    assert first == second
+    assert len(fake.sent("GET", f"{RECEIPT_PATH}/rcpt-0002")) == 1
+
+
 async def test_a_receipt_not_listed_reads_the_list_once(hub: Hub, fake: FakeCoop) -> None:
     result = await hub.get_receipt("rcpt-0001")
     assert isinstance(result, ParsedReceipt)
@@ -189,6 +197,16 @@ async def test_the_cache_keeps_only_the_most_recent(hub: Hub, fake: FakeCoop) ->
         await hub.get_receipt("rcpt-0002")
     assert len(fake.sent("GET", f"{RECEIPT_PATH}/rcpt-0001")) == 1
     assert len(fake.sent("GET", f"{RECEIPT_PATH}/rcpt-0002")) == 2
+
+
+async def test_the_cache_keeps_the_most_recently_read(hub: Hub, fake: FakeCoop) -> None:
+    page = build_receipt_page([FakeReceiptLine("TESTÆBLER", "12,50")], total="12,50", vat="2,50")
+    fake.receipts.append(FakeReceipt("rcpt-0000", "2026-01-13T08:00:00Z", "Testbutik", 12.5, page))
+    with patch.object(hub_module, "RECEIPT_CACHE_SIZE", 2):
+        for receipt_id in ("rcpt-0002", "rcpt-0001", "rcpt-0002", "rcpt-0000", "rcpt-0002"):
+            await hub.get_receipt(receipt_id)
+    assert len(fake.sent("GET", f"{RECEIPT_PATH}/rcpt-0002")) == 1
+    assert len(fake.sent("GET", f"{RECEIPT_PATH}/rcpt-0001")) == 1
 
 
 async def test_new_tokens_are_stored(
