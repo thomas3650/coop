@@ -44,10 +44,10 @@ refresh:
 
 | Request | Answer |
 |---|---|
-| `GET v1/shopping-lists` | 200: one list, `shareType` `Shared`, `permission` `Owner`, `itemsCount` 4, `subscribersCount` 0 |
-| `GET v1/shopping-lists/{listId}/items` | 200: 57 items, 4 `Normal` and 53 `Completed`; fields `amount`, `categoryId`, `categoryName`, `createdDate`, `id`, `modifiedDate`, `name`, `offer`, `state`, `suggestionProductId` |
+| `GET v1/shopping-lists` | 200: one list, `shareType` `Shared`, `permission` `Owner`, `itemsCount` and `subscribersCount` 0 |
+| `GET v1/shopping-lists/{listId}/items` | 200: the open (`Normal`) and shopped (`Completed`) items together; fields `amount`, `categoryId`, `categoryName`, `createdDate`, `id`, `modifiedDate`, `name`, `offer`, `state`, `suggestionProductId` |
 
-`itemsCount` matched the open items only. `subscribersCount` was 0 on a list shared with the family. Some
+`itemsCount` equalled the number of open items, not of all items. `subscribersCount` was 0 on a list shared with the family. Some
 item carried `offer`, a field the first capture did not show.
 
 ## Verdict
