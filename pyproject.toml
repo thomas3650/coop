@@ -43,7 +43,7 @@ extend-select = ["S"]
 python_version = "3.14"
 strict = true
 files = ["packages/coop-client/src", "packages/coop-client/tests", "custom_components", "scripts", "tests", "conftest.py"]
-mypy_path = "scripts"
+mypy_path = ["scripts", "tests"]
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
