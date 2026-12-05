@@ -254,7 +254,9 @@ Who-else-calls: the app, when the list screen opens (measured 2026-12-05, app
 
 **Errors** — none captured.
 
-**Notes** — the static read's `description` field was not in the answer.
+**Notes** — the static read's `description` field was not in the answer. `itemsCount` counted only the
+open items, and a list shared with the family showed `subscribersCount` 0 (measured 2026-12-05,
+[the desktop login](research/2026-12-05-desktop-login.md#the-read)).
 
 ## GET v1/shopping-lists/{listId}/items
 
@@ -294,7 +296,8 @@ Who-else-calls: the app, when a list opens and after each change to it (measured
 **Errors** — none captured; the app's own error names are under [Errors the app names](#errors-the-app-names).
 
 **Notes** — an item with a unit also carries `unit` {`id`, `fullName`, `order`},
-`unitId` and `unitFullName` (measured 2026-12-05, app 26.12.0).
+`unitId` and `unitFullName` (measured 2026-12-05, app 26.12.0). Some item carries `offer`, whose shape
+is not recorded (measured 2026-12-05, [the desktop login](research/2026-12-05-desktop-login.md#the-read)).
 
 ## POST v1/shopping-lists/{listId}/items/bulk
 

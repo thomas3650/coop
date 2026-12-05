@@ -36,7 +36,21 @@ Only what the app sent in the first capture, in the same order:
 | MitID | A QR code, scanned and approved with the MitID app on the owner's phone, as in the capture |
 | The phone's app | Not checked yet |
 
+## The read
+
+With run 2's access token, on the owner's yes, the spike made the two reads the app makes when the list
+opens, with the shopping-list headers of [`api.md`](../api.md#headers-on-every-shopping-list-call) and no
+refresh:
+
+| Request | Answer |
+|---|---|
+| `GET v1/shopping-lists` | 200: one list, `shareType` `Shared`, `permission` `Owner`, `itemsCount` 4, `subscribersCount` 0 |
+| `GET v1/shopping-lists/{listId}/items` | 200: 57 items, 4 `Normal` and 53 `Completed`; fields `amount`, `categoryId`, `categoryName`, `createdDate`, `id`, `modifiedDate`, `name`, `offer`, `state`, `suggestionProductId` |
+
+`itemsCount` matched the open items only. `subscribersCount` was 0 on a list shared with the family. Some
+item carried `offer`, a field the first capture did not show.
+
 ## Verdict
 
 **Go.** A person can log in from a desktop browser and MitID on their phone, if the setup tells them which
-address to copy back at each stop. Not tried yet: a refresh, and a shopping-list call with these tokens.
+address to copy back at each stop, and the tokens read the shared list. Not tried yet: a refresh.
