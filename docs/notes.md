@@ -23,3 +23,4 @@ said with **(owner)**: it outweighs what a session found out.
 - 2026-10-20 **(owner)**: The agent asks the owner to approve each plan before it is executed.
 - 2026-10-20 **(owner)**: Implementation goes to subagents by default; a small task is done natively.
 - 2026-12-02 **(owner)**: The project must also expose an MCP server for the shared list; whether Home Assistant runs as a single custom integration or an HA App paired with a thin custom integration stays open to be decided before Home Assistant work starts ([#27](https://github.com/thomas3650/coop/issues/27)).
+- 2026-12-05 **(owner)**: The Coop login needing MitID approval on the owner's phone is acceptable for the one-time browser login and for a re-login after a refused refresh; Home Assistant never logs in on its own ([#9](https://github.com/thomas3650/coop/issues/9), [#27](https://github.com/thomas3650/coop/issues/27)).
