@@ -278,22 +278,22 @@ Invoke `writing-coop-docs` and `examining-coop-endpoints`.
 
 Done natively by the controller, not a subagent: it needs the owner at the emulator.
 
-- [ ] **Step 1: Rig.**
+- [x] **Step 1: Rig.**
   1. Create the AVD `coop` from `system-images;android-34;google_apis;arm64-v8a`, using the emulator at `/opt/homebrew/share/android-commandlinetools/emulator/emulator`, and boot it.
   2. Run `adb root`.
   3. Install the four files from `~/Downloads/coop-apk/` with `adb install-multiple`.
   4. Mount the mitmproxy CA as a system cert with nortecgo's `tools/install_system_ca.sh`, and check the count is 1.
   5. Start `mitmdump --mode wireguard -w .captures/coop-2026-10-xx.flows` and connect the emulator with nortecgo's `tools/make_wg_config.sh`.
   6. Run `git check-ignore .captures/` first.
-- [ ] **Step 2: Ask the owner before starting.** The ask names exactly what happens:
+- [x] **Step 2: Ask the owner before starting.** The ask names exactly what happens:
   - one login typed by the owner;
   - open the shopping list;
   - add one test item, tick it, untick it;
   - close the app.
-- [ ] **Step 3:** The owner logs in on the emulator. If the login page renders blank, unmount the CA, log in, remount, and relaunch the app on its stored login (the spec's known trap). Record which happened.
+- [x] **Step 3:** The owner logs in on the emulator. If the login page renders blank, unmount the CA, log in, remount, and relaunch the app on its stored login (the spec's known trap). Record which happened.
 - [ ] **Step 4:** The owner does the list steps on the emulator, then checks whether their phone is still logged in and tells the controller.
-- [ ] **Step 5:** Stop mitmdump. Run `scripts/export_flows.py` into `.captures/export/`. Read every exported file for an unscrubbed value before anything leaves `.captures/`.
-- [ ] **Step 6: Write it up.**
+- [x] **Step 5:** Stop mitmdump. Run `scripts/export_flows.py` into `.captures/export/`. Read every exported file for an unscrubbed value before anything leaves `.captures/`.
+- [x] **Step 6: Write it up.**
   - Write `docs/research/2026-10-xx-first-capture.md`, which answers each capture question or leaves it open. Committed, trimmed payloads go under `docs/research/payloads/2026-10-xx-capture/`.
   - In `docs/api.md`, mark the measured entries measured, and delete each Unknown the capture answered.
   - Give a **go / no-go verdict** against the spec's "When the work stops for the owner" list.
