@@ -139,8 +139,15 @@ silently with `id_token_hint` (inferred from app 26.12.0).
 **Notes** — the login page's own call is `POST api/web/v1/session/auth-redirect`
 with `{memberId, emailOrPhone, hasLoginHint}`, answered with `{redirectTo}`, the
 next page. The app's start page also offers login by member number; that path was
-not captured. MitID opens in a browser tab, not the web view (measured
-2026-12-05, app 26.12.0).
+not captured. MitID opens in a browser tab, not the web view, and the login hands
+back to the app twice through addresses the app catches: `https://app.coop.dk/mitid-authentication`
+to open MitID, and `coop-member://callback/mitid-result` to finish, whose `returnUrl` is this
+request again with a `login_verifier` (measured 2026-12-05, app 26.12.0;
+[the steps](research/2026-12-05-first-capture.md#how-the-login-hands-back-from-mitid)). In a desktop
+browser the first address lands on the app's download page without its `url`; opening that `url` by hand
+goes on to MitID, opening the second address's `returnUrl` in the same browser finishes the login, and the
+final redirect, which the browser cannot load, stays in its address bar with the code (measured 2026-12-05,
+[the desktop login](research/2026-12-05-desktop-login.md)).
 
 ## POST oauth2/token
 
@@ -247,7 +254,9 @@ Who-else-calls: the app, when the list screen opens (measured 2026-12-05, app
 
 **Errors** — none captured.
 
-**Notes** — the static read's `description` field was not in the answer.
+**Notes** — the static read's `description` field was not in the answer. `itemsCount` counted only the
+open items, and a list shared with the family showed `subscribersCount` 0 (measured 2026-12-05,
+[the desktop login](research/2026-12-05-desktop-login.md#the-read)).
 
 ## GET v1/shopping-lists/{listId}/items
 
@@ -287,7 +296,8 @@ Who-else-calls: the app, when a list opens and after each change to it (measured
 **Errors** — none captured; the app's own error names are under [Errors the app names](#errors-the-app-names).
 
 **Notes** — an item with a unit also carries `unit` {`id`, `fullName`, `order`},
-`unitId` and `unitFullName` (measured 2026-12-05, app 26.12.0).
+`unitId` and `unitFullName` (measured 2026-12-05, app 26.12.0). Some item carries `offer`, whose shape
+is not recorded (measured 2026-12-05, [the desktop login](research/2026-12-05-desktop-login.md#the-read)).
 
 ## POST v1/shopping-lists/{listId}/items/bulk
 
@@ -487,6 +497,8 @@ Each is open until a capture answers it; an answered item is deleted.
 5. Which calls the app's widget makes when it polls, and how often.
 6. Whether a free-text add sends `suggestionId` or `categoryId`.
 7. What the login by member number asks for.
+8. What a desktop browser does with the `coop-member://` hand-back link itself, when its `returnUrl`
+   is not opened by hand.
 9. How the app asks for the receipt page after `nextCursor`.
 10. Whether every receipt's `localPurchaseTimestamp` is Danish local time: one receipt's own face showed the same
     clock time as the field, which ends in `Z`.
