@@ -139,8 +139,15 @@ silently with `id_token_hint` (inferred from app 26.12.0).
 **Notes** — the login page's own call is `POST api/web/v1/session/auth-redirect`
 with `{memberId, emailOrPhone, hasLoginHint}`, answered with `{redirectTo}`, the
 next page. The app's start page also offers login by member number; that path was
-not captured. MitID opens in a browser tab, not the web view (measured
-2026-12-05, app 26.12.0).
+not captured. MitID opens in a browser tab, not the web view, and the login hands
+back to the app twice through addresses the app catches: `https://app.coop.dk/mitid-authentication`
+to open MitID, and `coop-member://callback/mitid-result` to finish, whose `returnUrl` is this
+request again with a `login_verifier` (measured 2026-12-05, app 26.12.0;
+[the steps](research/2026-12-05-first-capture.md#how-the-login-hands-back-from-mitid)). In a desktop
+browser the first address lands on the app's download page without its `url`; opening that `url` by hand
+goes on to MitID, opening the second address's `returnUrl` in the same browser finishes the login, and the
+final redirect, which the browser cannot load, stays in its address bar with the code (measured 2026-12-05,
+[the desktop login](research/2026-12-05-desktop-login.md)).
 
 ## POST oauth2/token
 
@@ -247,7 +254,9 @@ Who-else-calls: the app, when the list screen opens (measured 2026-12-05, app
 
 **Errors** — none captured.
 
-**Notes** — the static read's `description` field was not in the answer.
+**Notes** — the static read's `description` field was not in the answer. `itemsCount` counted only the
+open items, and a list shared with the family showed `subscribersCount` 0 (measured 2026-12-05,
+[the desktop login](research/2026-12-05-desktop-login.md#the-read)).
 
 ## GET v1/shopping-lists/{listId}/items
 
@@ -287,7 +296,8 @@ Who-else-calls: the app, when a list opens and after each change to it (measured
 **Errors** — none captured; the app's own error names are under [Errors the app names](#errors-the-app-names).
 
 **Notes** — an item with a unit also carries `unit` {`id`, `fullName`, `order`},
-`unitId` and `unitFullName` (measured 2026-12-05, app 26.12.0).
+`unitId` and `unitFullName` (measured 2026-12-05, app 26.12.0). Some item carries `offer`, whose shape
+is not recorded (measured 2026-12-05, [the desktop login](research/2026-12-05-desktop-login.md#the-read)).
 
 ## POST v1/shopping-lists/{listId}/items/bulk
 
@@ -395,12 +405,81 @@ deletes an item (measured 2026-12-05, app 26.12.0).
 
 ---
 
+## GET receipt-integration/coopdk/mobile-app/v1/receipt/list
+
+The owner's latest receipts, newest first.
+
+| Auth | Cost | Status |
+|---|---|---|
+| `Bearer` | reads only | measured 2026-12-05 (app 26.12.0) |
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| limit | query | integer | unknown | the app sent `25`; never seen without it |
+
+The host is `https://api.coopdk.lobyco.net/`. The call carries the headers of every shopping-list call, and the
+access token's audience includes `https://api.coopdk.lobyco.net/receipts` (measured 2026-12-05, app 26.12.0).
+
+**200** (real, scrubbed, trimmed to one receipt):
+
+```jsonc
+{
+  "receipts": [
+    {
+      "receiptId": "<id>",                                 // string
+      "localPurchaseTimestamp": "2026-01-15T09:00:00Z",    // Danish local time despite the Z (Unknown 10)
+      "storeName": "<store>",
+      "totalAmount": { "value": 123.45, "currency": "DKK" } // a JSON number in kroner
+    }
+  ],
+  "nextCursor": "<cursor>"                                  // present when there are more
+}
+```
+
+**Cost & mutation** — <a id="a-receipt-1"></a>A-RECEIPT-1: a read (measured 2026-12-05, app 26.12.0); whether it
+changes anything on the server is not known. Who-else-calls: the app, when its receipt screen opens (measured
+2026-12-05, app 26.12.0).
+
+**Errors** — none captured.
+
+**Notes** — how the app asks for the page after `nextCursor` was not captured (Unknown 9).
+
+## GET receipt-integration/coopdk/mobile-app/v1/receipt/{receiptId}
+
+One receipt, as an HTML page.
+
+| Auth | Cost | Status |
+|---|---|---|
+| `Bearer` | reads only | measured 2026-12-05 (app 26.12.0) |
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| receiptId | path | string | yes | a `receiptId` from the list |
+
+**200** — `text/html`, never committed ([redaction](api-standard.md#redaction)). Its structure, by element and
+class only: `#newReceiptView` holds the app's view — `.paid-total-price` with `.paid-total-price-coin` (the
+total, kroner and øre apart), `.tax-label` (VAT), `table.total-info` (discount and bonus rows), and
+`table.receipt-table`, whose rows are an item (text and line total), a unit price (`á …`, one cell) or a
+`.receipt-table-subitem` discount, each belonging to the item above; `table.payment-info-table` holds the payment.
+`#oldReceiptView` holds the printed till receipt as text lines, with the discounts together at the end and the
+total after `AT BETALE` (measured 2026-12-05, app 26.12.0).
+
+**Cost & mutation** — <a id="a-receipt-2"></a>A-RECEIPT-2: a read (measured 2026-12-05, app 26.12.0); whether it
+changes anything on the server is not known. Who-else-calls: the app, when a receipt is opened, first without
+and then with the web view's own headers, followed by the page's stylesheets, scripts and images under
+`receipts/static/` (measured 2026-12-05, app 26.12.0).
+
+**Errors** — none captured.
+
+**Notes** — the page carries the member number, the store's address and CVR number, and the transaction and
+receipt numbers.
+
 ## Other calls in the app
 
 The app's other shopping-list calls are listed in the static read's
 [shopping-list calls](research/2026-10-20-app-26.12.0-static-read.md#shopping-list-calls).
 Those the capture saw — categories, units, suggestions, auto-complete, member
-offers, set an amount, edit an item — and the receipts are in the capture's
+offers, set an amount, edit an item — are in the capture's
 [other calls](research/2026-12-05-first-capture.md#other-calls-seen).
 
 ---
@@ -418,3 +497,8 @@ Each is open until a capture answers it; an answered item is deleted.
 5. Which calls the app's widget makes when it polls, and how often.
 6. Whether a free-text add sends `suggestionId` or `categoryId`.
 7. What the login by member number asks for.
+8. What a desktop browser does with the `coop-member://` hand-back link itself, when its `returnUrl`
+   is not opened by hand.
+9. How the app asks for the receipt page after `nextCursor`.
+10. Whether every receipt's `localPurchaseTimestamp` is Danish local time: one receipt's own face showed the same
+    clock time as the field, which ends in `Z`.
