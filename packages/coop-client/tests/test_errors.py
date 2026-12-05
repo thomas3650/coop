@@ -2,6 +2,7 @@
 
 import coop_client
 import pytest
+from coop_client import errors
 from coop_client.errors import (
     BadRedirectAddress,
     CoopError,
@@ -25,4 +26,4 @@ def test_coop_error_is_an_exception() -> None:
     ["CoopError", "RefreshRefused", "TemporaryFailure", "NotFound", "BadRedirectAddress"],
 )
 def test_the_package_exports_the_errors(name: str) -> None:
-    assert getattr(coop_client, name) is getattr(coop_client.errors, name)
+    assert getattr(coop_client, name) is getattr(errors, name)
