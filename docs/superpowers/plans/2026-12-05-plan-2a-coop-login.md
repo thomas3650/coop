@@ -71,8 +71,24 @@ Approving this plan approves these.
 | `LoginRequest` | One login attempt: the `url` to open, plus the `state`, `nonce` and PKCE verifier needed to finish it |
 | `begin_login(config, installation_id) -> LoginRequest` | Builds the authorize URL with the captured parameters, S256 PKCE, a 12-character `state` and a `nonce` |
 | `Tokens` | `access_token`, `refresh_token`, `expires_at` |
-| `async finish_login(http, config, login, pasted_address) -> Tokens` | Checks the address, takes the `code`, exchanges it |
+| `read_pasted_address(config, login, pasted_address) -> OpenNext \| Code` | Reads an address the owner pasted from the browser (below) |
+| `async finish_login(http, config, login, code) -> Tokens` | Exchanges the code |
 | `CoopSession(http, config, tokens, on_tokens)` | Holds the tokens. `await session.access_token()` returns a valid one, refreshing first if it has expired. `await session.refresh_after_401(stale_token)` refreshes once, unless another caller already replaced that token. `on_tokens` is awaited with every new `Tokens` before the call returns |
+
+**Where the owner's browser can stop.** On the phone, the login hands back to the app twice, through
+addresses the app catches ([how](../../research/2026-12-05-first-capture.md#how-the-login-hands-back-from-mitid)).
+A desktop browser cannot open them, so it may stop at either one. The owner pastes the address the browser
+stopped at, as often as needed, and the client answers with what to do next:
+
+| The owner pastes | The client answers |
+|---|---|
+| `https://app.coop.dk/mitid-authentication?url=…` (or the login page that links to it) | `OpenNext`: its `url`, which must be on the login page's host, to open in the same browser |
+| `…/deep-link-confirmation?redirect_url=coop-member://…`, or the `coop-member://callback/mitid-result?…` link itself | `OpenNext`: its `returnUrl`, which must be this login's own authorize request (same host, `client_id`, `redirect_uri` and `state`) plus a `login_verifier`, to open in the same browser |
+| `https://mobile-app/auth-redirect?code=…&state=…` | `Code`, when `state` matches |
+| Anything else, or an `error=` parameter | `BadRedirectAddress` |
+
+What a desktop browser actually does at these addresses is [Unknown 8](../../api.md#unknowns); Task 6
+finds out. The browser only ever opens the addresses the app's own web view and tab opened.
 
 ## Tasks
 
@@ -126,16 +142,17 @@ Approving this plan approves these.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Run, then `./scripts/check`. Expected: PASS. Commit.
 
-### Task 5: Finishing the login
+### Task 5: Reading the pasted address, and the code exchange
 
 **Files:** modify `login.py`, `test_login.py`.
 
-- [ ] **Step 1:** Write the failing tests against the fake:
-  - a pasted `https://mobile-app/auth-redirect?code=…&state=…` exchanges the code and returns `Tokens`, with
-    `expires_at` from `expires_in`; surrounding whitespace is ignored;
-  - another scheme, host or path, a `state` that does not match, a missing `code`, or an `error=` parameter
-    raises `BadRedirectAddress`, and nothing is sent to the token endpoint;
-  - the exchange's form is exactly `grant_type`, `code`, `client_id`, `code_verifier`, `redirect_uri`;
+- [ ] **Step 1:** Write the failing tests:
+  - each row of the table above, with made-up addresses, and surrounding whitespace ignored;
+  - a hand-back whose `returnUrl` is on another host, or carries another `client_id`, `redirect_uri` or `state`,
+    raises `BadRedirectAddress`; so does an `OpenNext` target on another host;
+  - `read_pasted_address` sends nothing;
+  - against the fake, `finish_login` sends exactly `grant_type`, `code`, `client_id`, `code_verifier`,
+    `redirect_uri`, and returns `Tokens` with `expires_at` from `expires_in`;
   - a `400 invalid_grant` raises `BadRedirectAddress` ("the code has expired; start again"); a 5xx raises
     `TemporaryFailure`.
 - [ ] **Step 2:** Run. Expected: FAIL.
@@ -149,7 +166,8 @@ Approving this plan approves these.
 The script runs the real login once and stores the result where no agent reads it:
 
 1. it fetches the remote configuration, makes an installation id, and prints the login link;
-2. the owner opens the link, logs in with email and MitID, and pastes the address the browser ends on;
+2. the owner opens the link in their desktop browser, logs in with email and MitID, and pastes each address the
+   browser stops at; the script prints the next address to open in the same browser, until it has the code;
 3. it finishes the login and writes the refresh token, `expires_at` and the installation id to the file named
    by `--out`, by default `config/.dev-credentials` (mode 600), printing only "logged in, token stored". It
    refuses to overwrite an existing file unless given `--replace`, so a second run cannot orphan the first
@@ -157,12 +175,12 @@ The script runs the real login once and stores the result where no agent reads i
 
 It comes before the session task on purpose: the real login is the owner's go or no-go for the setup design.
 
-**Stop for the owner** if the browser does not end on `https://mobile-app/auth-redirect` carrying `code` and
-`state`, for example because the MitID step hands control back to the app instead. The capture saw MitID in a
-separate browser tab and did not show how it handed back; the setup flow of the
+**Stop for the owner** if the browser stops anywhere the table above does not name, or if opening a hand-back's
+address does not lead on to `https://mobile-app/auth-redirect` carrying `code` and `state`. The setup flow of the
 [2026-12-05 spec](../specs/2026-12-05-home-assistant-and-mcp-server.md) depends on this.
 
-- [ ] **Step 1:** Write the failing offline tests: the script against the fake, the pasted address fed on stdin,
+- [ ] **Step 1:** Write the failing offline tests: the script against the fake, a hand-back address and then the
+  final address fed on stdin,
   `--out` a file under `tmp_path`; the file is written with mode 600; nothing secret reaches stdout or stderr; an
   existing file is not overwritten without `--replace`. No test or agent touches the real
   `config/.dev-credentials`.
@@ -171,8 +189,8 @@ separate browser tab and did not show how it handed back; the setup flow of the
 - [ ] **Step 4:** The owner runs `uv run python scripts/coop_login.py` in their own terminal. The agent does not
   read `config/.dev-credentials`.
 - [ ] **Step 5:** The owner checks their phone is still logged in. Write a dated research file under
-  `docs/research/`: what was sent, the answer's shape, how the MitID step handed back to the browser, where the
-  browser ended, and the phone's state; no values. Add its row to
+  `docs/research/`: what was sent, each address the desktop browser stopped at (host and path only), how MitID
+  asked for approval (a push or a QR code), and the phone's state; no values. Answer Unknown 8 in `api.md`. Add its row to
   `docs/research/README.md`.
 
 ### Task 7: The session and the refresh
