@@ -77,7 +77,9 @@ when they disagree; do not pick the convenient side.
 
 `docs/api.md` is committed. Every capture goes through the project's scrubber
 first; then read the result for a secret in a shape it does not mask, and redact
-that by hand. Scrub first, then trim.
+that by hand. Scrub first, then trim. An HTML body, such as a receipt page, is
+never committed, scrubbed or not: its personal data is page text, which the
+scrubber catches only by shape.
 
 | What | Becomes |
 |---|---|
@@ -105,4 +107,4 @@ shape, never the number.
    appears.
 7. Answered items are removed from **Unknowns**.
 8. The secret scan prints nothing (a masked value, `<…>`, passes):
-   `grep -rnEi 'eyJ[a-z0-9_-]{8,}|[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-|@[a-z0-9.-]+\.[a-z]{2,}|(\+45|0045)[ -]?([0-9]{2}[ -]?){3}[0-9]{2}|(idsrv[a-z0-9._-]*|\.AspNetCore\.[a-z0-9._-]+)=[^<]|((set-)?cookie|ocp-apim-subscription-key)(: *[^< ]|" *, *"[^<"])|authorization: *bearer +[^< ]|"bearer +[^<"]|(^|[^a-z0-9_-])(password|otp|code|code_verifier|access_token|refresh_token|id_token|client_secret|subscriptionKey|memberNumber)=[^<& ]|"(password|otp|code|code_verifier|access_token|refresh_token|id_token|client_secret|subscriptionKey|memberNumber)" *(: *"?[^<" ,}]|, *"[^<"])' docs/api.md $([ -d docs/research/payloads ] && echo docs/research/payloads)`
+   `grep -rnEi 'eyJ[a-z0-9_-]{8,}|ory_[a-z]{2}_[a-z0-9_-]|[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-|@[a-z0-9.-]+\.[a-z]{2,}|(\+45|0045)[ -]?([0-9]{2}[ -]?){3}[0-9]{2}|(idsrv[a-z0-9._-]*|\.AspNetCore\.[a-z0-9._-]+)=[^<]|((set-)?cookie|ocp-apim-subscription-key)(: *[^< ]|" *, *"[^<"])|authorization: *bearer +[^< ]|"bearer +[^<"]|(^|[^a-z0-9_-])(password|otp|code|code_verifier|access_token|refresh_token|id_token|client_secret|subscriptionKey|memberNumber)=[^<& ]|"(password|otp|code|code_verifier|access_token|refresh_token|id_token|client_secret|subscriptionKey|memberNumber)" *(: *"?[^<" ,}]|, *"[^<"])' docs/api.md $([ -d docs/research/payloads ] && echo docs/research/payloads)`

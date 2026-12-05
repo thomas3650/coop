@@ -62,6 +62,8 @@ def test_api_doc_passes_the_secret_scan() -> None:
         "+45 12 34 " + "56 78",
         "+451234" + "5678",
         "0045-12-34-" + "56-78",
+        "ory_at_" + "AbCdEfGh123.xYz",
+        '["token", "ory_rt_' + 'AbCdEfGh123"]',
         "idsrv.session=" + "abc123val",
         ".AspNetCore.Identity.Application=" + "def456val",
         "Cookie: " + "foo=bar",
@@ -101,6 +103,7 @@ def test_secret_scan_catches_unmasked_values(sample: str) -> None:
         '{"Authorization": "Bearer <token>"}',
         "idsrv.session=<redacted>; .AspNetCore.Cookies=<redacted>",
         "code=<redacted>&refresh_token=<token>&error_code=400",
+        "opaque, ory_at_\u2026 and ory_rt_\u2026",
     ],
 )
 def test_secret_scan_ignores_masked_placeholders_and_harmless_fields(sample: str) -> None:

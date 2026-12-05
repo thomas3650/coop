@@ -169,15 +169,26 @@ def _spellings(secret: str) -> set[str]:
     }
 
 
-# Fixed-width lookbehind branches for a percent-encoded non-digit ASCII delimiter at
-# encoding depths 1–3 (`%01`, `%20`, `%3D`, `%253D`, `%25252B`, ...), control bytes
-# included, excluding `%25` (`%`, the outer escape prefix) and `%30`–`%39` (ASCII
-# digits).
-_ENCODED_PUNCT_BEFORE = "|".join(
-    f"(?<=%{prefix}{hex_byte})"
-    for prefix in ("", "25", "2525")
-    for hex_byte in ("[01][0-9A-Fa-f]", "2[0-46-9A-Fa-f]", "3[A-Fa-f]", "[457][0-9A-Fa-f]")
-)
+# Fixed-width lookbehind branches for any percent-encoded byte at encoding depths 1–3
+# (`%01`, `%20`, `%3D`, `%253D`, `%E2`, ...) except `%25` (`%`, the outer escape
+# prefix) and `%30`–`%39` (ASCII digits, which can be part of the value).
+def _encoded_byte_before(second_digit_after_2: str) -> str:
+    return "|".join(
+        f"(?<=%{prefix}{hex_byte})"
+        for prefix in ("", "25", "2525")
+        for hex_byte in (
+            "[01][0-9A-Fa-f]",
+            f"2[{second_digit_after_2}]",
+            "3[A-Fa-f]",
+            "[4-9A-Fa-f][0-9A-Fa-f]",
+        )
+    )
+
+
+_ENCODED_PUNCT_BEFORE = _encoded_byte_before("0-46-9A-Fa-f")
+# The same without `%2B` (`+`): an email's local part may hold an encoded `+`, so a
+# start after one would rescan the same run once per `+`.
+_ENCODED_PUNCT_BEFORE_NOT_PLUS = _encoded_byte_before("0-46-9ACDEFacdef")
 # A JWT or JWE: a base64url header starting `eyJ`, then dot-separated segments, any
 # of which may be empty. Without a dot, only when no base64url character precedes
 # it, since `eyJ` also occurs inside ordinary words.
@@ -238,8 +249,8 @@ _ENCODED_PAIR = re.compile(
 # `key=value` in a query, a fragment, a form body or a cookie.
 _PLAIN_PAIR = re.compile(r"(?<![A-Za-z0-9_.%-])([A-Za-z0-9_.-]+)(=)([^&\s;\"'<>#]+)")
 _EMAIL = re.compile(
-    rf"(?:{_ENCODED_PUNCT_BEFORE}|(?<![A-Za-z0-9._%+-]))"
-    r"(?:[A-Za-z0-9._+-]|%(?:25)*2B)+(?:@|%(?:25)*40)[A-Za-z0-9.-]+\.[A-Za-z]{2,}",
+    rf"(?:{_ENCODED_PUNCT_BEFORE_NOT_PLUS}|(?<![A-Za-z0-9._%+-]))"
+    r"(?:[A-Za-z0-9._+-]|%(?:25)*2B)++(?:@|%(?:25)*40)[A-Za-z0-9.-]+\.[A-Za-z]{2,}",
     re.IGNORECASE,
 )
 _UUID = re.compile(

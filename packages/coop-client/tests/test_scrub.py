@@ -923,6 +923,22 @@ def test_masks_double_encoded_and_plus_tagged_email() -> None:
     assert scrub_text("note=some.one%2Btag%40example.dk&k=1") == "note=<redacted>&k=1"
 
 
+def test_email_rule_does_not_backtrack_quadratically_on_encoded_plus() -> None:
+    payload = "a%2B" * 25_000
+    started = time.perf_counter()
+    scrub_text(payload)
+    assert time.perf_counter() - started < 0.5
+
+
+def test_masks_uuid_and_long_token_after_encoded_non_ascii_bytes() -> None:
+    assert (
+        scrub_text("note=%E2%80%9C123e4567-e89b-12d3-a456-426614174000%E2%80%9D")
+        == "note=%E2%80%9C<uuid>%E2%80%9D"
+    )
+    assert scrub_text(f"note=%E2%80%9C{_LONG}%E2%80%9D") == "note=%E2%80%9C<token>%E2%80%9D"
+    assert scrub_text(f"note=%6A{_LONG}") == "note=%6A<token>"
+
+
 def test_email_rule_does_not_backtrack_quadratically_without_at_sign() -> None:
     payload = "A+" * 25_000
     started = time.perf_counter()
