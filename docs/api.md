@@ -143,8 +143,11 @@ not captured. MitID opens in a browser tab, not the web view, and the login hand
 back to the app twice through addresses the app catches: `https://app.coop.dk/mitid-authentication`
 to open MitID, and `coop-member://callback/mitid-result` to finish, whose `returnUrl` is this
 request again with a `login_verifier` (measured 2026-12-05, app 26.12.0;
-[the steps](research/2026-12-05-first-capture.md#how-the-login-hands-back-from-mitid)). What a desktop
-browser does at either address is not known.
+[the steps](research/2026-12-05-first-capture.md#how-the-login-hands-back-from-mitid)). In a desktop
+browser the first address lands on the app's download page without its `url`; opening that `url` by hand
+goes on to MitID, opening the second address's `returnUrl` in the same browser finishes the login, and the
+final redirect, which the browser cannot load, stays in its address bar with the code (measured 2026-12-05,
+[the desktop login](research/2026-12-05-desktop-login.md)).
 
 ## POST oauth2/token
 
@@ -422,6 +425,5 @@ Each is open until a capture answers it; an answered item is deleted.
 5. Which calls the app's widget makes when it polls, and how often.
 6. Whether a free-text add sends `suggestionId` or `categoryId`.
 7. What the login by member number asks for.
-8. What a desktop browser does at `https://app.coop.dk/mitid-authentication` and at the
-   `coop-member://` hand-back, and whether opening the hand-back's `returnUrl` in that same browser
-   finishes the login.
+8. What a desktop browser does with the `coop-member://` hand-back link itself, when its `returnUrl`
+   is not opened by hand.

@@ -101,9 +101,10 @@ yes. Its stop condition is Task 6's. If it works, Tasks 1–8 are built test-fir
 and Task 6's live run is not repeated unless the code it proves has changed. If it does not, the plan stops for
 the owner.
 
-- [ ] **Step 1:** Write the spike.
-- [ ] **Step 2:** Ask the owner for the live run; the owner runs it in their own terminal.
-- [ ] **Step 3:** Record what it showed in the research file of Task 6, Step 5.
+- [x] **Step 1:** Write the spike.
+- [x] **Step 2:** Ask the owner for the live run. It ran with the owner in the browser and on MitID, and the
+  agent at the spike's start and finish steps.
+- [x] **Step 3:** Record what it showed: [the desktop login](../../research/2026-12-05-desktop-login.md). It worked.
 
 ### Task 1: The errors
 
