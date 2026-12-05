@@ -230,10 +230,10 @@ List the account's shopping lists.
     "name": "<list>",
     "permission": "Owner",          // Owner, ReadWrite, Undefined
     "shareType": "Shared",          // Private, Shared, Undefined
-    "itemsCount": 0,
+    "itemsCount": 3,
     "modifiedDate": "2026-01-15T09:00:00.000Z",
     "createdDate": "2026-01-15T09:00:00.000Z",
-    "subscribersCount": 0
+    "subscribersCount": 1
   }
 ]
 ```

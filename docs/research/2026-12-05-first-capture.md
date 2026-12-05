@@ -62,7 +62,9 @@ Not in [`api.md`](../api.md), which holds only what this project uses.
 
 ## The scrubber on these flows
 
-The export masked no token, cookie or email that a hand search found. It also
+A pattern scan of the export for JWTs, bearer tokens and emails found none
+unmasked; the files were not read one by one, and the receipt HTML was not
+checked. It also
 masked values that are not private, which hides the shape: an item's `state`, a
 unit's name, category names. The committed examples in [`api.md`](../api.md)
 are written from the raw shapes with the standard's placeholders.
