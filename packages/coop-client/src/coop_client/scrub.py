@@ -170,12 +170,13 @@ def _spellings(secret: str) -> set[str]:
 
 
 # Fixed-width lookbehind branches for a percent-encoded non-digit ASCII delimiter at
-# encoding depths 1–3 (`%20`, `%3D`, `%253D`, `%25252B`, ...), excluding `%25` (`%`,
-# the outer escape prefix) and `%30`–`%39` (ASCII digits).
+# encoding depths 1–3 (`%01`, `%20`, `%3D`, `%253D`, `%25252B`, ...), control bytes
+# included, excluding `%25` (`%`, the outer escape prefix) and `%30`–`%39` (ASCII
+# digits).
 _ENCODED_PUNCT_BEFORE = "|".join(
     f"(?<=%{prefix}{hex_byte})"
     for prefix in ("", "25", "2525")
-    for hex_byte in ("2[0-46-9A-Fa-f]", "3[A-Fa-f]", "[457][0-9A-Fa-f]")
+    for hex_byte in ("[01][0-9A-Fa-f]", "2[0-46-9A-Fa-f]", "3[A-Fa-f]", "[457][0-9A-Fa-f]")
 )
 # A JWT or JWE: a base64url header starting `eyJ`, then dot-separated segments, any
 # of which may be empty. Without a dot, only when no base64url character precedes

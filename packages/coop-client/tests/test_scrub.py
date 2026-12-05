@@ -842,6 +842,16 @@ def test_masks_bearer_cookie_uuid_and_long_token_after_percent_encoded_delimiter
     )
 
 
+def test_masks_uuid_and_long_token_after_percent_encoded_control_bytes() -> None:
+    # An analytics id seen in a real capture: a UUID between `%01` separators.
+    assert (
+        scrub_text("note=DSID_1%01123e4567-e89b-12d3-a456-426614174000%011")
+        == "note=DSID_1%01<uuid>%011"
+    )
+    assert scrub_text(f"x=a%1F{_LONG}%1Fb") == "x=a%1F<token>%1Fb"
+    assert scrub_text(f"x=a%2501{_LONG}") == "x=a%2501<token>"
+
+
 def test_masks_html_quot_json_pairs_scalars_and_containers() -> None:
     assert (
         scrub_text(
