@@ -48,6 +48,22 @@ No item was put back in any run.
 | Put back | Not captured |
 | A second session and the phone | The phone stayed logged in after the emulator's login and all three runs (the owner's check, 2026-12-05) |
 
+## How the login hands back from MitID
+
+Read from run 1's flows on 2026-12-05, by host, path and parameter names only. Three hops between the
+app's web view and a Chrome tab:
+
+| Step | Where | What happens |
+|---|---|---|
+| 1 | Web view | `oauth2/auth` → the login page; the user gives an email or phone number. The page moves to `ui/login/coopdk-login/mit-id`, whose `redirect_url` is `https://app.coop.dk/mitid-authentication?url=…`, with `url` the login page's `api/web/v1/Session` |
+| 2 | Chrome tab | The next request is that `api/web/v1/Session`, in Chrome: the app caught the `app.coop.dk` address and opened its `url` in a tab. It goes on to Signicat and MitID |
+| 3 | Chrome tab | MitID's web client starts the MitID app's approval and polls until it is approved. The tab then goes back through Signicat to the login page's `signin-signicat-mitid`, and lands on `ui/login/coopdk-login/deep-link-confirmation`, whose `redirect_url` is `coop-member://callback/mitid-result?returnUrl=…`. `returnUrl` is `oauth2/auth` with the login's own parameters plus a `login_verifier` |
+| 4 | Web view | The next request is that `returnUrl`, in the web view: the app caught `coop-member://`. Hydra answers with the consent step, then the **303** to `https://mobile-app/auth-redirect?code=…` |
+
+The login started in the web view and finished there; only MitID ran in the Chrome tab. The approval
+happened on another device: the tab showed a QR code, the owner scanned it with the MitID app on their phone
+and approved there, while the tab polled (the owner's account, 2026-12-05).
+
 ## Other calls seen
 
 Not in [`api.md`](../api.md), which holds only what this project uses.
