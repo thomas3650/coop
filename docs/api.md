@@ -109,16 +109,17 @@ Start the login in the app's web view: the OIDC authorization request with PKCE.
 
 | Name | In | Type | Required | Notes |
 |---|---|---|---|---|
-| response_type | query | string | unknown | `code` |
-| scope | query | string | unknown | `co2 eventlog shopping-list device-consent offline_access openid legacy-low-security` |
-| audience | query | string | unknown | space-joined, every audience the app uses, `https://api.coopdk.lobyco.net/shopping-list` among them |
-| client_id | query | string | unknown | `mobile-app` |
-| redirect_uri | query | string | unknown | `https://mobile-app/auth-redirect` |
-| state, nonce | query | string | unknown | new per login |
-| code_challenge, code_challenge_method | query | string | unknown | PKCE, `S256` |
-| hideHeader | query | string | unknown | `true` |
-| app_installation_id | query | string | no | `<uuid>` |
-| adobe_mc | query | string | no | an analytics id |
+| response_type | query | string | yes | `code`; RFC 6749 §4.1.1 |
+| scope | query | string | yes | `co2 eventlog shopping-list device-consent offline_access openid legacy-low-security`; OIDC Core §3.1.2.1 needs `openid`, a refresh token needs `offline_access`, the shopping list needs `shopping-list` |
+| audience | query | string | yes | space-joined, every audience the app uses; optional to Ory Hydra, but the token carries only the audiences asked for, and the shopping list's is `https://api.coopdk.lobyco.net/shopping-list` |
+| client_id | query | string | yes | `mobile-app`; RFC 6749 §4.1.1 |
+| redirect_uri | query | string | yes | `https://mobile-app/auth-redirect`; OIDC Core §3.1.2.1 |
+| state | query | string | yes | new per login, 8 to 12 characters as the app sends it; Ory Hydra rejects a missing or shorter `state` by default |
+| nonce | query | string | no | new per login; optional in the code flow, OIDC Core §3.1.2.1 |
+| code_challenge, code_challenge_method | query | string | yes | PKCE, `S256`; the client has no secret, so PKCE is its only proof at the code exchange (RFC 7636); whether Coop's Hydra enforces it is not known |
+| hideHeader | query | string | no | `true`; not an OAuth parameter, a flag for Coop's login page |
+| app_installation_id | query | string | no | `<uuid>`; not an OAuth parameter; what Coop's login pages use it for is not known |
+| adobe_mc | query | string | no | an analytics id; not an OAuth parameter |
 
 **302** — to the login pages, `idp.coopdk.lobyco.net/api/web/v1/session?login_challenge=<redacted>`.
 After the login, the web view comes back here and gets a **303** to
@@ -151,11 +152,11 @@ Exchange the authorization code for tokens: the end of a login.
 
 | Name | In | Type | Required | Notes |
 |---|---|---|---|---|
-| grant_type | form | string | unknown | `authorization_code` |
-| code | form | string | unknown | `<redacted>`, from the redirect |
-| client_id | form | string | unknown | `mobile-app` |
-| code_verifier | form | string | unknown | `<redacted>`, the PKCE verifier |
-| redirect_uri | form | string | unknown | `https://mobile-app/auth-redirect` |
+| grant_type | form | string | yes | `authorization_code`; RFC 6749 §4.1.3 |
+| code | form | string | yes | `<redacted>`, from the redirect; RFC 6749 §4.1.3 |
+| client_id | form | string | yes | `mobile-app`; RFC 6749 §4.1.3, for a client without a secret |
+| code_verifier | form | string | yes | `<redacted>`, the PKCE verifier; RFC 7636 §4.5, because the authorize request sent a challenge |
+| redirect_uri | form | string | yes | `https://mobile-app/auth-redirect`; RFC 6749 §4.1.3, because the authorize request sent one |
 
 **200** (real, scrubbed):
 
@@ -191,9 +192,9 @@ Refresh: trade the [refresh token](domain-language.md#dl-refresh-token) for a ne
 
 | Name | In | Type | Required | Notes |
 |---|---|---|---|---|
-| grant_type | form | string | unknown | `refresh_token` |
-| refresh_token | form | string | unknown | `<token>` |
-| client_id | form | string | unknown | `mobile-app` |
+| grant_type | form | string | yes | `refresh_token`; RFC 6749 §6 |
+| refresh_token | form | string | yes | `<token>`; RFC 6749 §6 |
+| client_id | form | string | yes | `mobile-app`; RFC 6749 §6, for a client without a secret |
 
 No `scope` is sent (inferred from app 26.12.0).
 
@@ -300,10 +301,10 @@ Add one or more items to a list.
 |---|---|---|---|---|
 | listId | path | integer | yes | the shared list's id |
 | (body) | body | array | yes | of new items |
-| name | body item | string | unknown | the item's text |
-| amount | body item | integer | unknown | `1` for a new item |
-| categoryId | body item | integer | unknown | the suggestion's category |
-| suggestionId | body item | string | unknown | sent for an item picked from the suggestions; a free-text add was not captured |
+| name | body item | string | yes | the item's text |
+| amount | body item | integer | no | `1` for a new item; the app's model lets a free-text item carry only `name` (inferred from app 26.12.0) |
+| categoryId | body item | integer | no | the suggestion's category; as for `amount` |
+| suggestionId | body item | string | no | sent for an item picked from the suggestions; as for `amount` |
 
 **200** (real, scrubbed): an array of the new items, each shaped as in A-LIST-2, with `state` `Normal`.
 
@@ -351,7 +352,7 @@ someone ticks an item (measured 2026-12-05, app 26.12.0).
 |---|---|---|---|---|
 | listId | path | integer | yes | the shared list's id |
 | itemId | path | integer | yes | the item's id |
-| restoreItemOrder | query | boolean | unknown | the value the app sends is unknown |
+| restoreItemOrder | query | boolean | unknown | no standard covers it and put-back was not captured; the value the app sends is unknown too |
 
 **Response** — none captured.
 
