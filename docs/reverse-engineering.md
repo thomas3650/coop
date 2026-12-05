@@ -16,8 +16,8 @@ install and the mechanics. What follows is only what Coop does differently.
 |---|---|---|
 | 1 | **Its own emulator** | A new Android 14 emulator named `coop`, from the same `google_apis` arm64 image as `nortec`. The `nortec` emulator stays untouched. |
 | 2 | **A split bundle, from the owner's phone** | Four APK files pulled from the owner's phone, installed with `adb install-multiple`. Their version and SHA-256 go in the run's research file. `.gitignore` covers APK files and a `decompiled/` folder; the decompiled source goes in a `decompiled/` folder or outside the repo, and is never committed. |
-| 3 | **No Frida to start with** | The decompiled app shows no certificate pinning, no custom trust manager, no network security config and no attestation call (inferred from app 26.12.0). The system CA should be enough; Frida is added only if the capture comes back blank. |
-| 4 | **The Chrome trap is expected** | In nota, the system-CA mount broke the Chrome renderer its login page ran in. Coop's login also runs in a web view. If it renders blank, log in with the mount off, then mount it and relaunch the app on its stored login. |
+| 3 | **No Frida** | With the system CA alone, the capture decrypted every call its own HTTP client made ([capture](research/2026-12-05-first-capture.md#the-rig)). |
+| 4 | **The Chrome trap, in a Chrome tab** | The login page runs in the app's web view, which trusts the system CA. MitID opens in a Chrome tab, and Chrome rejects the mitmproxy CA. A Chrome command-line flag on the emulator, `--ignore-certificate-errors-spki-list` with the CA's public-key hash in `/data/local/tmp/chrome-command-line`, makes it accept it; force-stop Chrome after writing it. |
 | 5 | **The captures stay out of git** | `mitmdump` writes to `.captures/`, which is git-ignored. Every flow is scrubbed ([redaction](api-standard.md#redaction)) and read by hand before anything derived from it is committed. |
 
 ## Only what the app does
