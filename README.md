@@ -48,7 +48,7 @@ open throughout.
 6. **The list:** if the Coop account has one shopping list, it is used. With several, choose the
    shared one.
 
-Nothing is sent to Coop after setup until an agent calls a tool.
+After setup, nothing is sent to Coop until an agent calls a tool or the owner starts a re-login.
 
 ### Create the MCP token
 
@@ -75,7 +75,7 @@ Claude Code:
 claude mcp add --transport http coop https://<your-ha>/api/coop_dk/mcp --header "Authorization: Bearer <token>"
 ```
 
-A client configured by JSON, in the shape many MCP clients take:
+Or in a project's `.mcp.json`, Claude Code's JSON shape; other clients name these keys differently:
 
 ```json
 {
@@ -101,7 +101,7 @@ HTTPS address (Nabu Casa or a reverse proxy). Setting that up is the owner's, ou
 | `mark_as_shopped` | Moves an open item to Indkøbte varer; answers the list | One change, then a read of the list |
 | `put_back` | Moves an item in Indkøbte varer back to the open items; answers the list | One change, then a read of the list |
 | `list_receipts` | The owner's latest 25 receipts: id, purchase time, store and total | A read of the receipt list |
-| `get_receipt` | One receipt's lines, quantities, prices, discounts and totals, or *unparsed* when its numbers do not add up | A read of the receipt the first time; none once it is parsed |
+| `get_receipt` | One receipt's lines, quantities, prices, discounts and totals, or *unparsed* when its numbers do not add up | A read of the receipt; none while it is cached (the 100 most recently read, until Home Assistant restarts) |
 
 Besides those calls:
 

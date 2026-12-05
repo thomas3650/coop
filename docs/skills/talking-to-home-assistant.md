@@ -14,7 +14,7 @@ Every tool call to the Coop MCP server on the owner's real Home Assistant, or on
 
 | Tools | What they do to the owner's account |
 | --- | --- |
-| `get_shared_list`, `list_receipts`, `get_receipt` | Read only; a `get_receipt` already parsed since Home Assistant started sends nothing |
+| `get_shared_list`, `list_receipts`, `get_receipt` | Read only; a `get_receipt` for a receipt still cached (the 100 most recently read, until Home Assistant restarts) sends nothing |
 | `add_item`, `mark_as_shopped`, `put_back` | Change the family's real list, then read it. Ask for each change, naming the items |
 
 No tool deletes, clears or renames, so an item added by mistake stays until someone deletes it in the Coop app.
@@ -33,11 +33,11 @@ This project runs one Coop session at a time ([R-ACCOUNT-2](../requirements.md#r
 
 ## The way to the box
 
-Reached through the Home Assistant MCP tools (`ha_*`) only; no `curl`, REST, websocket, or SSH fallback. The Coop MCP server is reached only by an agent the owner has connected with the MCP token.
+Reached through the Home Assistant MCP tools (`ha_*`) only; no `curl`, REST, websocket, or SSH fallback. The Coop MCP server is reached only through an MCP client the owner has registered with the MCP token, on a fresh yes; never by a request built by hand.
 
-## Where the Home Assistant MCP server is registered
+## Where the Home Assistant MCP tools are registered
 
-Home Assistant's own MCP server (the `ha_*` tools, not the Coop MCP server) is in Antigravity's user config (`~/.gemini/config/mcp_config.json` / Customizations). There is no `.mcp.json` in this repo, and its token stays out of this repo.
+The Home Assistant MCP tools (`ha_*`), not the Coop MCP server, are registered in Antigravity's user config (`~/.gemini/config/mcp_config.json` / Customizations). There is no `.mcp.json` in this repo, and its token stays out of this repo.
 
 ## Dev Home Assistant
 
