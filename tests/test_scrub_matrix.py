@@ -85,13 +85,16 @@ def _planted(key: str, kind_name: str) -> Planted:
 
 
 def _spellings(value: str) -> set[str]:
+    form_encoded = quote_plus(value)
     return {
         value,
         json.dumps(value)[1:-1],
         json.dumps(value, ensure_ascii=False)[1:-1],
         quote(value, safe=""),
         quote(value),
-        quote_plus(value),
+        form_encoded,
+        quote(form_encoded, safe=""),
+        quote(quote(form_encoded, safe=""), safe=""),
         html.escape(value),
     }
 
@@ -143,6 +146,10 @@ JSON_CARRIERS: dict[str, tuple[str, Callable[[dict[str, object], Kind], str]]] =
     "json_in_script": (
         "text/html",
         lambda p, k: f"<script>var cfg = {_dumps(p, k)};</script>",
+    ),
+    "json_html_quot": (
+        "text/html",
+        lambda p, k: f'<div data-cfg="{html.escape(_dumps(p, k))}"></div>',
     ),
     "sse": ("text/event-stream", lambda p, k: f"event: token\ndata: {_dumps(p, k)}\n\n"),
     "sse_pretty": (
@@ -206,18 +213,22 @@ def _body_carriers(p: Planted) -> dict[str, tuple[str, str]]:
     return carriers
 
 
-def _url_carriers(p: Planted) -> dict[str, str]:
-    pairs = urlencode({p.key: p.value, "keep": KEEP})
+def _url_carriers_for_pairs(pairs: str) -> dict[str, str]:
     inner = f"/connect/authorize/callback?{pairs}"
     return {
         "query": f"https://login.example.test/connect/authorize?{pairs}",
         "fragment": f"https://app.example.test/cb#{pairs}",
+        "custom_scheme": f"coop-member://callback?{pairs}",
         "return_url": f"https://login.example.test/Account/Login?ReturnUrl={quote(inner, safe='')}",
         "return_url_double": (
             "https://login.example.test/Account/Login?ReturnUrl="
             + quote(quote(inner, safe=""), safe="")
         ),
     }
+
+
+def _url_carriers(p: Planted) -> dict[str, str]:
+    return _url_carriers_for_pairs(urlencode({p.key: p.value, "keep": KEEP}))
 
 
 class _Headers:
@@ -354,7 +365,12 @@ def test_shape_masked_under_an_unknown_key_in_every_carrier(shape_name: str) -> 
         ),
     )
     cases = {name: _outputs_for_body(*carrier) for name, carrier in bodies.items()}
-    cases["query"] = _outputs_for_url(f"https://api.example.test/x?{urlencode(payload)}")
+    cases.update(
+        {
+            name: _outputs_for_url(url)
+            for name, url in _url_carriers_for_pairs(urlencode(payload)).items()
+        }
+    )
     failures = {
         f"{carrier} via {path}": output
         for carrier, outputs in cases.items()

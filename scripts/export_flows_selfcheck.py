@@ -78,9 +78,11 @@ def main() -> int:
             for flow in flows:
                 writer.add(flow)
         out_dir = Path(tmp) / "out"
-        export_flows.main([str(flows_path), str(out_dir)])
+        rc = export_flows.main([str(flows_path), str(out_dir)])
+        if rc != 0:
+            problems.append(f"export_flows.main exited with {rc}")
 
-        exported = sorted(out_dir.iterdir())
+        exported = sorted(out_dir.iterdir()) if out_dir.is_dir() else []
         texts = {path.name: path.read_text(encoding="utf-8") for path in exported}
         for name, text in texts.items():
             print(f"--- {name}")
