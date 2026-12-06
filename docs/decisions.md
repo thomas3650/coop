@@ -63,7 +63,13 @@ Format:
 - **Source:** [#27](https://github.com/thomas3650/coop/issues/27), [the 2026-12-05 spec](superpowers/specs/2026-12-05-home-assistant-and-mcp-server.md)
 
 ### D8: Receipts read through the MCP server
-- **Date:** 2026-12-05 · **Status:** active
+- **Date:** 2026-12-05 · **Status:** active; widened by [D9](#d9-receipts-in-home-assistant-paged-back-to-a-date)
 - **Decision:** Agents read the owner's latest 25 receipts and one receipt's parsed lines through two MCP tools. Read only; the app's view of the page is parsed, the sums must agree or the receipt is unparsed; the member number, transaction numbers, payment and address are dropped; a parsed receipt is cached because it never changes.
 - **Why:** The owner wants agents to answer what was bought and what it cost; the latest 25 are all the app's captured call gives without a guessed request.
 - **Source:** [the receipts spec](superpowers/specs/2026-12-05-receipts.md), [R-RECEIPT-1](requirements.md#r-receipt-1)
+
+### D9: Receipts in Home Assistant, paged back to a date
+- **Date:** 2026-12-06 · **Status:** active
+- **Decision:** The receipt list is read back to a date by sending each page's cursor, as the app does, 2 seconds apart and at most 10 pages; a walk never reads a receipt's page. Home Assistant gets a Last receipt sensor, read every 3 hours and on the refresh button, and an action that answers on request. A receipt's lines never enter Home Assistant's history. Matching a receipt against the shared list is the assistant's job, not the integration's.
+- **Why:** The owner wants receipts where scripts, dashboards and Assist can use them. The cursor was measured working on 2026-12-06. Lines in the history would fill the recorder with household data. A receipt line and a list item share only text, so a match in code would be guesswork.
+- **Source:** [#43](https://github.com/thomas3650/coop/issues/43), [the spec](superpowers/specs/2026-12-06-receipts-in-home-assistant.md), [the research](research/2026-12-06-receipt-paging-static-read.md)

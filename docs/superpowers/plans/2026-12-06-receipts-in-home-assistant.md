@@ -136,13 +136,13 @@ Approving this plan approves these.
 **Files:** `docs/requirements.md`, `README.md`, `CHANGELOG.md`, `docs/decisions.md`, `docs/domain-language.md`,
 `docs/architecture.md` if a contract changed, `docs/notes.md`.
 
-- [ ] **Step 1:** R-RECEIPT-1 changed, R-RECEIPT-4 and R-RECEIPT-5 added.
-- [ ] **Step 2:** README: the sensor, the action, the option, the tool's `since`, and how many requests each makes.
-- [ ] **Step 3:** CHANGELOG, under *Unreleased*, *Added*: the action, the sensor, the option, `since` for the tool,
+- [x] **Step 1:** R-RECEIPT-1 changed, R-RECEIPT-4 and R-RECEIPT-5 added.
+- [x] **Step 2:** README: the sensor, the action, the option, the tool's `since`, and how many requests each makes.
+- [x] **Step 3:** CHANGELOG, under *Unreleased*, *Added*: the action, the sensor, the option, `since` for the tool,
   and the button now reading the receipt.
-- [ ] **Step 4:** A decision entry: lines never enter the recorder, and matching a receipt with the list is the
+- [x] **Step 4:** A decision entry: lines never enter the recorder, and matching a receipt with the list is the
   assistant's job.
-- [ ] **Step 5:** Run `./scripts/check` and the doc tests. Expected: PASS. Commit.
+- [x] **Step 5:** Run `./scripts/check` and the doc tests. Expected: PASS. Commit.
 
 ### Task 8: Seen working
 
