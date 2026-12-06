@@ -4,6 +4,7 @@ The fake secrets are assembled at runtime so that no literal in this file has th
 shape of a real credential.
 """
 
+import base64
 import html
 import json
 import time
@@ -946,3 +947,216 @@ def test_email_rule_does_not_backtrack_quadratically_without_at_sign() -> None:
     elapsed = time.perf_counter() - started
     assert out == payload
     assert elapsed < 0.5
+
+
+def test_masks_values_under_percent_encoded_json_keys() -> None:
+    email = "some.one" + "@example.dk"
+    inner = json.dumps({"email": email, "memberNumber": 1234567, "listId": 7, "lang": "da"})
+    once = quote(inner, safe="")
+    out = scrub_url(f"https://example.test/cb?data={once}")
+    _assert_absent(out, email)
+    assert "1234567" not in out
+    assert "%22lang%22%3A%20%22da%22" in out
+    twice = quote(once, safe="")
+    out = scrub_url(f"https://example.test/cb?r={twice}")
+    _assert_absent(out, email)
+    assert "1234567" not in out
+
+
+def test_masks_unquoted_javascript_object_keys() -> None:
+    secret = "s3cret" + "-value"
+    out = scrub_text(f'init({{memberNumber: 1234567, password:"{secret}", lang: "da"}})')
+    assert "1234567" not in out
+    assert secret not in out
+    assert 'lang: "da"' in out
+    code = "f({name: e.name, password: t.password})"
+    assert scrub_text(code) == code
+
+
+@pytest.mark.parametrize("quot", ["&#34;", "&#x22;", "&#X22;"])
+def test_masks_numeric_reference_quoted_attribute_json(quot: str) -> None:
+    secret = "s3cret" + "-value"
+    attribute = f'<div data-x="{{{quot}password{quot}: {quot}{secret}{quot}, {quot}lang{quot}: {quot}da{quot}}}">'
+    out = scrub_text(attribute)
+    assert secret not in out
+    assert f"{quot}lang{quot}: {quot}da{quot}" in out
+
+
+def test_masks_the_value_beside_a_masked_name_in_an_ory_ui_node() -> None:
+    email = "some.one" + "@example.dk"
+    token = "c5rf" + "-value"
+    node = {
+        "ui": {
+            "nodes": [
+                {"attributes": {"name": "identifier", "type": "text", "value": email}},
+                {"attributes": {"name": "csrf_token", "type": "hidden", "value": token}},
+                {"attributes": {"name": "x", "type": "password", "value": "pw" + "-val"}},
+                {"attributes": {"name": "method", "type": "submit", "value": "password"}},
+            ]
+        }
+    }
+    out = json.dumps(scrub_json(node))
+    assert email not in out
+    assert token not in out
+    assert "pw-val" not in out
+    assert '"value": "password"' in out
+
+
+@pytest.mark.parametrize(
+    "cpr", ["0101" + "901234", "3112" + "85-4321", "1503" + "70%2D1111", "1503" + "70%252D1111"]
+)
+def test_masks_a_cpr_number(cpr: str) -> None:
+    assert scrub_text(f"note={cpr}&x=1") == "note=<redacted>&x=1"
+    assert scrub_text(f"q=cpr%20{cpr}") == "q=cpr%20<redacted>"
+
+
+@pytest.mark.parametrize("cpr", ["1203" + "851234", "0501" + "851234"])
+def test_masks_a_cpr_number_held_as_a_json_integer(cpr: str) -> None:
+    assert scrub_json({"x": int(cpr)}) == {"x": "<redacted>"}
+
+
+@pytest.mark.parametrize(
+    "kept",
+    [
+        "3201" + "901234",  # day 32
+        "0113" + "901234",  # month 13
+        "0101" + "9012345",  # eleven digits
+        "x 1765" + "432100",  # a 2025 Unix time: month 65
+        "2026-12-05",
+    ],
+)
+def test_keeps_digit_runs_that_are_not_a_cpr_number(kept: str) -> None:
+    assert scrub_text(kept) == kept
+
+
+def test_masks_standard_base64_split_by_plus_and_slash() -> None:
+    secret = base64.b64encode(bytes(range(200, 248))).decode()
+    assert max(len(run) for run in secret.replace("/", "+").split("+")) < 32
+    assert scrub_text(f'{{"blob": "x {secret}"}}') == '{"blob": "x <token>"}'
+    encoded = quote(secret, safe="")
+    assert scrub_text(f"note={encoded}&k=1") == "note=<token>&k=1"
+
+
+@pytest.mark.parametrize(
+    "kept",
+    [
+        "/shopping/lists/items/categories/units",
+        "/v1/Shopping/Lists/Items/Categories",
+        "/v1/AppConfiguration/GetSettingsForUser/Default",
+        "a+b+c+d+e+f+g+h+i+j+k+l+m+n+o+p+q+r",
+    ],
+)
+def test_keeps_paths_and_sums_that_only_look_like_base64(kept: str) -> None:
+    assert scrub_text(kept) == kept
+
+
+def test_base64_rule_is_linear_on_long_runs() -> None:
+    payload = ("Ab3%2B" * 20_000) + " " + ("a/b+" * 20_000)
+    started = time.perf_counter()
+    scrub_text(payload)
+    assert time.perf_counter() - started < 0.5
+
+
+def test_keeps_a_shopping_list_item_state_and_masks_an_oauth_state() -> None:
+    items = [{"id": 1, "name": "Milk", "state": "Normal"}, {"state": "Completed"}]
+    assert scrub_json({"items": items})["items"][0]["state"] == "Normal"  # type: ignore[index]
+    assert scrub_json(items)[1]["state"] == "Completed"  # type: ignore[index]
+    assert scrub_json({"state": "abc" + "123xyz"}) == {"state": "<redacted>"}
+    assert scrub_text('{"state": "Completed"}') == '{"state": "Completed"}'
+    assert scrub_text('{"state": "rand' + 'om1"}') == '{"state": "<redacted>"}'
+
+
+def test_base64_rule_keeps_the_path_words_around_a_random_segment() -> None:
+    blob = base64.b64encode(bytes(range(200, 248))).decode()
+    url_text = f"see https://cdn.example.test/api/images/upload/item/{blob}/thumb"
+    assert (
+        scrub_text(url_text) == "see https://cdn.example.test/api/images/upload/item/<token>/thumb"
+    )
+
+
+def test_base64_rule_leaves_a_base64url_token_whole_for_the_long_token_rule() -> None:
+    token = base64.urlsafe_b64encode(bytes(range(200, 248))).decode()
+    assert "_" in token
+    out = scrub_url(f"https://cdn.example.test/v1/files/{token}?for=web")
+    assert out == "https://cdn.example.test/v1/files/<token>?for=web"
+
+
+def test_base64_rule_keeps_the_slash_after_a_masked_path_id() -> None:
+    blob = base64.b64encode(bytes(range(200, 248))).decode()
+    out = scrub_url(f"https://cdn.example.test/media/1234/{blob}(a100).png")
+    assert out == "https://cdn.example.test/media/<id>/<token>(a100).png"
+
+
+def _random_alnum(length: int) -> str:
+    """A random-looking base64 run with no `+` or `/`, built from fixed bytes."""
+    run = base64.b64encode(bytes((i * 37 + 11) % 256 for i in range(48))).decode()
+    run = run.replace("+", "").replace("/", "")
+    assert len(run) >= length
+    return run[:length]
+
+
+def test_base64_rule_masks_a_random_run_behind_a_word_like_segment() -> None:
+    secret = _random_alnum(31)
+    out = scrub_text(f"note ab/{secret} end")
+    assert secret not in out
+    assert out == "note <token> end"
+
+
+def test_base64_rule_masks_a_random_run_whose_end_segment_reads_as_a_word() -> None:
+    blob = base64.b64encode(bytes(range(200, 248))).decode()
+    out = scrub_text(f"x {blob}/Kqz y")
+    assert blob not in out
+    assert "<token>" in out
+
+
+@pytest.mark.parametrize("depth", [1, 2])
+def test_encoded_json_string_with_an_escaped_quote_is_masked_whole(depth: int) -> None:
+    text = json.dumps({"password": 'ab"cdefgh', "lang": "da"})
+    for _ in range(depth):
+        text = quote(text, safe="")
+    out = scrub_text(f"data={text}")
+    assert "cdefgh" not in out
+    assert "ab" not in out.replace("lang", "").replace("data", "")
+    assert "da" in out
+
+
+def test_encoded_json_string_with_a_raw_apostrophe_is_masked() -> None:
+    # As `encodeURIComponent` writes it: `'` stays plain.
+    text = quote(json.dumps({"address": "Sankt Hans' Gade 1", "lang": "da"}), safe="'")
+    out = scrub_text(f"data={text}")
+    assert "Sankt" not in out
+    assert "Gade" not in out
+
+
+def test_encoded_json_string_that_never_closes_is_masked_to_the_delimiter() -> None:
+    out = scrub_text("data=%7B%22password%22%3A%22abc%20def&next=1")
+    assert "abc" not in out
+    assert "def" not in out
+    assert out.endswith("&next=1")
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        ("Ab3%2B" * 20_000) + "_",
+        ("Ab3%2F" * 20_000) + "-",
+        "{a:`" * 25_000,
+        "{a:`" + "x" * 100_000,
+        "%2522k%2522%253A%2522" * 5_000,
+        "%22password%22%3A%22" + "%5C" * 50_000,
+        "%22password%22%3A%22" + "%5c!" * 25_000 + "\x00",
+    ],
+)
+def test_new_rules_are_linear_on_adversarial_input(payload: str) -> None:
+    started = time.perf_counter()
+    scrub_text(payload)
+    assert time.perf_counter() - started < 0.5
+
+
+def test_item_state_is_kept_on_every_text_carrier() -> None:
+    encoded = quote(json.dumps({"state": "Completed"}), safe="")
+    assert "Completed" in scrub_text(f"d={encoded}")
+    assert scrub_text('f({state: "Normal"})') == 'f({state: "Normal"})'
+    quot = '<div data-x="{&quot;state&quot;: &quot;Normal&quot;}">'
+    assert scrub_text(quot) == quot
+    assert "rand" not in scrub_text('f({state: "rand' + 'om1"})')

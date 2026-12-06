@@ -18,6 +18,7 @@ The values are assembled at runtime so that no literal in this file has the shap
 a real credential.
 """
 
+import base64
 import html
 import json
 from collections.abc import Callable
@@ -342,6 +343,13 @@ SHAPES = {
     "uuid": Shape("123e4567-e89b-12d3-a456-" + "426614174000", "<uuid>"),
     "long_token": Shape("Ab9_" * 10 + "-x", "<token>"),
     "phone": Shape("12 34 " + "56 78", "<redacted>"),
+    "cpr": Shape("0101" + "90-1234", "<redacted>"),
+    "cpr_without_hyphen": Shape("3112" + "851234", "<redacted>"),
+    "split_base64": Shape(
+        base64.b64encode(bytes(range(200, 248))).decode(),
+        "<token>",
+        fragments=("yMnKy8zNzs", "Q0dLT1NXW19jZ2tvc3d7f4OHi4"),
+    ),
 }
 
 
@@ -387,8 +395,8 @@ def test_shape_masked_under_an_unknown_key_in_every_carrier(shape_name: str) -> 
     assert missing_placeholder == []
 
 
-@pytest.mark.parametrize("number", [12345678, 4512345678])
-def test_phone_number_held_as_a_json_number_masked(number: int) -> None:
+@pytest.mark.parametrize("number", [12345678, 4512345678, 3112851234, 101901234])
+def test_phone_or_cpr_number_held_as_a_json_number_masked(number: int) -> None:
     body = json.dumps({"note": number, "keep": KEEP})
     out = _export(request_headers=[("Content-Type", "application/json")], body=body.encode())
     assert str(number) not in out
