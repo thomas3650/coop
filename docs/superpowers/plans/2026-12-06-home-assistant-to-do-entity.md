@@ -114,7 +114,7 @@ Approving this plan approves these.
 
 **Files:** `todo.py`, `strings.json`, `translations/*.json`, `tests/test_todo.py`.
 
-- [ ] **Step 1:** Write the failing tests through Home Assistant's own `todo.*` services, against the fake Coop:
+- [x] **Step 1:** Write the failing tests through Home Assistant's own `todo.*` services, against the fake Coop:
   - `todo.add_item` adds the item with quantity 1 in one bulk add, and the entity shows it after;
   - `todo.update_item` with `status: completed` marks as shopped; back to `needs_action` puts back; the entity
     shows the change without waiting for the interval;
@@ -124,9 +124,9 @@ Approving this plan approves these.
     calls the entity's delete directly, so the entity's delete method is called directly too and refuses;
   - an item no longer on the list is refused with the hub's message;
   - with re-authentication pending, a write raises Home Assistant's error and sends nothing.
-- [ ] **Step 2:** Run. Expected: FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run, then `./scripts/check`. Expected: PASS. Commit, push.
+- [x] **Step 2:** Run. Expected: FAIL.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Run, then `./scripts/check`. Expected: PASS. Commit, push.
 
 ### Task 5: The refresh button
 

@@ -80,5 +80,22 @@
         "name": "Shared list"
       }
     }
+  },
+  "exceptions": {
+    "rename_refused": {
+      "message": "A Coop item cannot be renamed from Home Assistant. Nothing was changed."
+    },
+    "description_refused": {
+      "message": "A Coop item's description cannot be changed from Home Assistant. Nothing was changed."
+    },
+    "delete_refused": {
+      "message": "Home Assistant never deletes an item from the Coop list. Tick it instead: it moves to Indkøbte varer. Nothing was changed."
+    },
+    "item_not_found": {
+      "message": "The item is no longer on the Coop list. Nothing was changed."
+    },
+    "coop_failed": {
+      "message": "Coop could not be reached, or gave an answer Home Assistant did not understand. Try again later."
+    }
   }
 }

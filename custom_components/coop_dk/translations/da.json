@@ -80,5 +80,22 @@
         "name": "Fælles liste"
       }
     }
+  },
+  "exceptions": {
+    "rename_refused": {
+      "message": "En Coop-vare kan ikke omdøbes fra Home Assistant. Intet blev ændret."
+    },
+    "description_refused": {
+      "message": "En Coop-vares beskrivelse kan ikke ændres fra Home Assistant. Intet blev ændret."
+    },
+    "delete_refused": {
+      "message": "Home Assistant sletter aldrig en vare fra Coop-listen. Sæt flueben i stedet: så flyttes den til Indkøbte varer. Intet blev ændret."
+    },
+    "item_not_found": {
+      "message": "Varen er ikke længere på Coop-listen. Intet blev ændret."
+    },
+    "coop_failed": {
+      "message": "Coop kunne ikke nås, eller svarede noget, Home Assistant ikke forstod. Prøv igen senere."
+    }
   }
 }
