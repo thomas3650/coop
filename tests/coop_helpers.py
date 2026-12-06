@@ -1,14 +1,16 @@
 """Helpers for the integration's tests: the loopback guard, a counter of the fake's requests in
-flight, and tokens the fake accepts."""
+flight, tokens the fake accepts, and made-up receipts one a day."""
 
 import asyncio
 import time
 from collections.abc import Awaitable, Callable
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import aiohttp
+import pytest
 from aiohttp import web
-from fake_coop import FakeCoop
+from fake_coop import FakeCoop, FakeReceipt
 
 from custom_components.coop_dk.coop_client import Tokens
 
@@ -52,3 +54,30 @@ def logged_in(fake: FakeCoop, *, expires_in: float = 3600) -> Tokens:
     """Tokens the fake accepts, as a finished login would hold."""
     access, refresh = fake.issue_tokens()
     return Tokens(access_token=access, refresh_token=refresh, expires_at=time.time() + expires_in)
+
+
+def daily_receipts(fake: FakeCoop, count: int) -> None:
+    """`count` made-up receipts, one a day at noon, newest first, from 1 December 2026 back. Their
+    pages are the first default receipt's page, so each one parses."""
+    page = fake.receipts[0].page
+    newest = datetime(2026, 12, 1, 12, 0)
+    fake.receipts = [
+        FakeReceipt(
+            f"rcpt-{n:04d}",
+            (newest - timedelta(days=n)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "Opdigtet Butik",
+            40.0,
+            page,
+        )
+        for n in range(count)
+    ]
+
+
+def no_page_pause(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A walk's pause between pages yields at once instead of waiting. The integration's copy of
+    the client is a module of its own, so it is patched there."""
+
+    async def yield_only(seconds: float) -> None:
+        await asyncio.sleep(0)
+
+    monkeypatch.setattr("custom_components.coop_dk.coop_client.receipts.sleep", yield_only)

@@ -70,13 +70,13 @@ Approving this plan approves these.
 
 **Files:** `custom_components/coop_dk/hub.py`, `tests/test_hub.py`.
 
-- [ ] **Step 1:** Failing tests: a walk returns the receipts since the date and whether it was complete; an id from a
+- [x] **Step 1:** Failing tests: a walk returns the receipts since the date and whether it was complete; an id from a
   walk's second page is found by `get_receipt` with no new list read; `last_receipt()` returns the newest receipt,
   parsed, and reads its page only once across two calls; an empty list gives None; a walk and a list read never
   overlap.
-- [ ] **Step 2:** Run `uv run pytest tests/test_hub.py`. Expected: FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run `./scripts/check`. Expected: PASS. Commit.
+- [x] **Step 2:** Run `uv run pytest tests/test_hub.py`. Expected: FAIL.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Run `./scripts/check`. Expected: PASS. Commit.
 
 ### Task 2: The MCP tool takes `since`
 
