@@ -114,10 +114,10 @@ Approving this plan approves these.
 
 **Files:** `custom_components/coop_dk/button.py`, its tests.
 
-- [ ] **Step 1:** Failing test: a press asks both coordinators to refresh.
-- [ ] **Step 2:** Run it. Expected: FAIL.
-- [ ] **Step 3:** Implement, and update the module's docstring.
-- [ ] **Step 4:** Run `./scripts/check`. Expected: PASS. Commit.
+- [x] **Step 1:** Failing test: a press asks both coordinators to refresh.
+- [x] **Step 2:** Run it. Expected: FAIL.
+- [x] **Step 3:** Implement, and update the module's docstring.
+- [x] **Step 4:** Run `./scripts/check`. Expected: PASS. Commit.
 
 ### Task 6: The `coop_dk.get_receipts` action
 
