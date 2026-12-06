@@ -113,8 +113,10 @@ TOOLS: list[dict[str, Any]] = [
             "time, store and total. With `since`, a date (YYYY-MM-DD), every receipt bought on "
             "or after that day in Copenhagen instead, read back page by page, "
             f"{PAGE_PAUSE:g} seconds apart; one call gives at most {MAX_WALK_RECEIPTS} receipts, "
-            "and `complete` is false when it stopped there before reaching the day. Amounts are "
-            "in øre (integer) and in kroner (text)."
+            "and `complete` is false when it stopped there before reaching the day. Pick the "
+            "latest date that answers the question: every page further back is one more read, "
+            f"up to {MAX_PAGES} for an old date. Amounts are in øre (integer) and in kroner "
+            "(text)."
         ),
         "inputSchema": {
             "type": "object",

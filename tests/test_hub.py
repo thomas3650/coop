@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 import aiohttp
 import pytest
-from coop_helpers import InFlight, daily_receipts, logged_in, no_page_pause
+from coop_helpers import InFlight, PageClock, daily_receipts, logged_in, no_page_pause
 from fake_coop import (
     LIST_PATH,
     RECEIPT_PATH,
@@ -19,7 +19,13 @@ from fake_coop import (
 )
 
 from custom_components.coop_dk import hub as hub_module
-from custom_components.coop_dk.coop_client import ParsedReceipt, Tokens, UnparsedReceipt
+from custom_components.coop_dk.coop_client import (
+    ParsedReceipt,
+    TemporaryFailure,
+    Tokens,
+    UnparsedReceipt,
+)
+from custom_components.coop_dk.coop_client.receipts import PAGE_PAUSE
 from custom_components.coop_dk.hub import Hub, LoginNeeded, Refused
 
 pytest_plugins = ["coop_fixtures"]
@@ -281,8 +287,8 @@ async def test_receipts_are_not_a_list_read(hub: Hub) -> None:
 
 
 @pytest.fixture
-def no_pause(monkeypatch: pytest.MonkeyPatch) -> None:
-    no_page_pause(monkeypatch)
+def no_pause(monkeypatch: pytest.MonkeyPatch) -> PageClock:
+    return no_page_pause(monkeypatch)
 
 
 async def test_a_walk_gives_the_receipts_since_its_date(
@@ -298,13 +304,62 @@ async def test_a_walk_gives_the_receipts_since_its_date(
 
 
 async def test_a_walk_says_when_it_stopped_at_its_cap(
-    hub: Hub, fake: FakeCoop, no_pause: None
+    hub: Hub, fake: FakeCoop, no_pause: PageClock
 ) -> None:
     daily_receipts(fake, 300)
     found = await hub.list_receipts_since(datetime(2020, 1, 1, tzinfo=COPENHAGEN))
     assert not found.complete
     assert len(found.receipts) == 250
     assert len(fake.sent("GET", RECEIPT_LIST)) == 10
+    assert no_pause.pauses == [PAGE_PAUSE] * 9
+
+
+async def test_a_walk_right_after_a_walk_waits_out_the_pause(
+    hub: Hub, fake: FakeCoop, no_pause: PageClock
+) -> None:
+    daily_receipts(fake, 60)
+    since = datetime(2026, 11, 1, tzinfo=COPENHAGEN)
+    await hub.list_receipts_since(since)
+    assert no_pause.pauses == [PAGE_PAUSE]
+    await hub.list_receipts_since(since)
+    # The clock moves only in a pause, so the wait between the walks is the third pause.
+    assert no_pause.pauses == [PAGE_PAUSE] * 3
+    assert len(fake.sent("GET", RECEIPT_LIST)) == 4
+
+
+async def test_a_walk_soon_after_a_walk_waits_only_the_rest(
+    hub: Hub, fake: FakeCoop, no_pause: PageClock
+) -> None:
+    daily_receipts(fake, 60)
+    since = datetime(2026, 11, 1, tzinfo=COPENHAGEN)
+    await hub.list_receipts_since(since)
+    no_pause.now += 0.5
+    await hub.list_receipts_since(since)
+    assert no_pause.pauses == [PAGE_PAUSE, PAGE_PAUSE - 0.5, PAGE_PAUSE]
+
+
+async def test_a_walk_long_after_a_walk_does_not_wait(
+    hub: Hub, fake: FakeCoop, no_pause: PageClock
+) -> None:
+    daily_receipts(fake, 60)
+    since = datetime(2026, 11, 1, tzinfo=COPENHAGEN)
+    await hub.list_receipts_since(since)
+    no_pause.now += PAGE_PAUSE
+    await hub.list_receipts_since(since)
+    assert no_pause.pauses == [PAGE_PAUSE, PAGE_PAUSE]
+
+
+async def test_a_walk_after_a_failed_walk_waits_out_the_pause(
+    hub: Hub, fake: FakeCoop, no_pause: PageClock
+) -> None:
+    daily_receipts(fake, 60)
+    since = datetime(2026, 11, 1, tzinfo=COPENHAGEN)
+    fake.forced_cursor = "not a cursor!"
+    with pytest.raises(TemporaryFailure):
+        await hub.list_receipts_since(since)
+    fake.forced_cursor = None
+    await hub.list_receipts_since(since)
+    assert no_pause.pauses == [PAGE_PAUSE, PAGE_PAUSE]
 
 
 async def test_a_receipt_from_a_walk_needs_no_new_list_read(
@@ -338,6 +393,11 @@ async def test_a_walk_and_a_list_read_never_overlap(
     )
     assert len(fake.sent("GET", RECEIPT_LIST)) == 4
     assert in_flight.most == 1
+    # The walk asked first, so its three pages come first, with no other read between them.
+    reads = [(r.path, r.query.get("cursor")) for r in fake.requests]
+    walk = [(RECEIPT_LIST, None), (RECEIPT_LIST, "page-25"), (RECEIPT_LIST, "page-50")]
+    start = reads.index(walk[0])
+    assert reads[start : start + 3] == walk
 
 
 async def test_the_last_receipt_is_the_newest_parsed(hub: Hub, fake: FakeCoop) -> None:

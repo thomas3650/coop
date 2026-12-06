@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from aiohttp import ClientResponse
 from aiohttp.test_utils import TestClient
-from coop_helpers import InFlight, daily_receipts, logged_in, no_page_pause
+from coop_helpers import InFlight, PageClock, daily_receipts, logged_in, no_page_pause
 from fake_coop import LIST_PATH, RECEIPT_PATH, FakeCoop, FakeReceipt
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.core import HomeAssistant
@@ -394,8 +394,8 @@ async def test_list_receipts(mcp: Mcp) -> None:
 
 
 @pytest.fixture
-def no_pause(monkeypatch: pytest.MonkeyPatch) -> None:
-    no_page_pause(monkeypatch)
+def no_pause(monkeypatch: pytest.MonkeyPatch) -> PageClock:
+    return no_page_pause(monkeypatch)
 
 
 async def test_list_receipts_since_a_date(mcp: Mcp, fake: FakeCoop, no_pause: None) -> None:
@@ -446,6 +446,7 @@ async def test_the_list_receipts_description_names_the_cap(mcp: Mcp) -> None:
     tools = (await mcp.rpc("tools/list"))["result"]["tools"]
     tool = next(t for t in tools if t["name"] == "list_receipts")
     assert "250" in tool["description"]
+    assert "latest date" in tool["description"]
     assert set(tool["inputSchema"]["properties"]) == {"since"}
     assert "required" not in tool["inputSchema"]
 

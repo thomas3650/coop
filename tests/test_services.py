@@ -6,7 +6,7 @@ from datetime import date
 from typing import Any
 
 import pytest
-from coop_helpers import daily_receipts, logged_in, no_page_pause
+from coop_helpers import PageClock, daily_receipts, logged_in, no_page_pause
 from fake_coop import RECEIPT_PATH, FakeCoop
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -22,6 +22,7 @@ from custom_components.coop_dk.const import (
     CONF_REFRESH_TOKEN,
     DOMAIN,
 )
+from custom_components.coop_dk.coop_client.receipts import PAGE_PAUSE
 
 pytest_plugins = ["coop_fixtures"]
 
@@ -35,8 +36,8 @@ def _custom_integrations(enable_custom_integrations: None) -> None:
 
 
 @pytest.fixture
-def no_pause(monkeypatch: pytest.MonkeyPatch) -> None:
-    no_page_pause(monkeypatch)
+def no_pause(monkeypatch: pytest.MonkeyPatch) -> PageClock:
+    return no_page_pause(monkeypatch)
 
 
 @pytest.fixture
@@ -107,6 +108,17 @@ async def test_since_gives_the_walk_and_whether_it_is_complete(
     assert len(answer["receipts"]) == 31
     assert answer["receipts"][-1]["purchased_at"] == "2026-11-01T12:00:00+01:00"
     assert paths(fake) == [RECEIPT_LIST] * 2
+
+
+async def test_actions_in_a_row_keep_the_pause_between_walks(
+    hass: HomeAssistant, entry: MockConfigEntry, fake: FakeCoop, no_pause: PageClock
+) -> None:
+    daily_receipts(fake, 60)
+    for _ in range(3):
+        await get_receipts(hass, since="2026-11-01")
+    # Two pages a walk, one pause inside each walk and one before each walk after the first.
+    assert paths(fake) == [RECEIPT_LIST] * 6
+    assert no_pause.pauses == [PAGE_PAUSE] * 5
 
 
 async def test_since_as_a_yaml_date(
@@ -188,7 +200,17 @@ async def test_a_bad_input_is_refused_before_any_call(
     assert fake.requests == []
 
 
-@pytest.mark.parametrize("data", [{"since": 20260101}, {"receipt_id": 7}, {"limit": 5}])
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"since": 20260101},
+        {"since": ["2026-11-01"]},
+        {"receipt_id": 7},
+        {"receipt_id": ["rcpt-0001"]},
+        {"receipt_id": {"id": "rcpt-0001"}},
+        {"limit": 5},
+    ],
+)
 async def test_a_wrong_type_or_field_is_refused_by_the_schema(
     hass: HomeAssistant, entry: MockConfigEntry, fake: FakeCoop, data: dict[str, Any]
 ) -> None:

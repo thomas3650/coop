@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from asyncio import sleep
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from time import monotonic
 
 import aiohttp
 
@@ -29,7 +31,7 @@ from .coop_client import (
     fetch_remote_configuration,
     parse_receipt,
 )
-from .coop_client.receipts import ReceiptsSince
+from .coop_client.receipts import PAGE_PAUSE, ReceiptsSince
 
 RECEIPT_CACHE_SIZE = 100
 
@@ -87,6 +89,8 @@ class Hub:
         self._summaries: dict[str, ReceiptSummary] = {}
         self._receipts: OrderedDict[str, ParsedReceipt] = OrderedDict()
         self._last_unparsed: UnparsedReceipt | None = None
+        # When the last walk ended, on the monotonic clock; None before the first walk.
+        self._walk_ended: float | None = None
         self._list_listeners: list[ListListener] = []
 
     def __repr__(self) -> str:
@@ -194,10 +198,21 @@ class Hub:
 
     async def list_receipts_since(self, since: datetime) -> ReceiptsSince:
         """The receipts bought at or after `since`, newest first, walking back through the list
-        page by page with the lock held for the whole walk; no receipt's own page is read."""
+        page by page with the lock held for the whole walk; no receipt's own page is read. Its
+        pages are `PAGE_PAUSE` apart, and its first page is at least that long after the last
+        page of the walk before it, even one that failed."""
 
         async def operation(clients: _Clients) -> ReceiptsSince:
-            found = await clients.receipts.list_receipts_since(since)
+            # A walk that follows another waits out the rest of the pause first, so walks asked
+            # for back to back read no faster than one long walk would.
+            if self._walk_ended is not None:
+                wait = PAGE_PAUSE - (monotonic() - self._walk_ended)
+                if wait > 0:
+                    await sleep(wait)
+            try:
+                found = await clients.receipts.list_receipts_since(since, pause=PAGE_PAUSE)
+            finally:
+                self._walk_ended = monotonic()
             self._keep_summaries(found.receipts)
             return found
 

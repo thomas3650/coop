@@ -73,11 +73,29 @@ def daily_receipts(fake: FakeCoop, count: int) -> None:
     ]
 
 
-def no_page_pause(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A walk's pause between pages yields at once instead of waiting. The integration's copy of
-    the client is a module of its own, so it is patched there."""
+class PageClock:
+    """A clock that moves only when a pause sleeps: each pause is recorded and moves it on by its
+    seconds at once, so a test sees every wait without spending it."""
 
-    async def yield_only(seconds: float) -> None:
+    def __init__(self) -> None:
+        self.now = 1000.0
+        self.pauses: list[float] = []
+
+    def monotonic(self) -> float:
+        return self.now
+
+    async def sleep(self, seconds: float) -> None:
+        self.pauses.append(seconds)
+        self.now += seconds
         await asyncio.sleep(0)
 
-    monkeypatch.setattr("custom_components.coop_dk.coop_client.receipts.sleep", yield_only)
+
+def no_page_pause(monkeypatch: pytest.MonkeyPatch) -> PageClock:
+    """The pauses of a walk, between its pages and before a walk that follows another, are
+    recorded on a `PageClock` instead of waited out. The integration's copy of the client is a
+    module of its own, so it is patched there."""
+    clock = PageClock()
+    monkeypatch.setattr("custom_components.coop_dk.coop_client.receipts.sleep", clock.sleep)
+    monkeypatch.setattr("custom_components.coop_dk.hub.sleep", clock.sleep)
+    monkeypatch.setattr("custom_components.coop_dk.hub.monotonic", clock.monotonic)
+    return clock
