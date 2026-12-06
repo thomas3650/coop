@@ -9,7 +9,8 @@ cd "$(dirname "$0")/.."
 
 mkdir -p config/custom_components
 if [ ! -f config/configuration.yaml ]; then
-  printf 'default_config:\n' > config/configuration.yaml
+  # Not default_config: its Bluetooth setup aborts Home Assistant on macOS.
+  printf 'frontend:\nconfig:\napi:\nhistory:\nlogger:\n  default: warning\n  logs:\n    custom_components.coop_dk: info\n' > config/configuration.yaml
 fi
 ln -sfn "$(pwd)/custom_components/coop_dk" config/custom_components/coop_dk
 

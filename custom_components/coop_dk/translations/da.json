@@ -1,0 +1,69 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Forbind til Coop",
+        "description": "Home Assistant kunne ikke læse Coop-appens konfiguration. Indsend for at prøve igen."
+      },
+      "login": {
+        "title": "Log ind hos Coop",
+        "description": "Login kræver tre indsætninger. Hold denne dialog åben; linket åbner i en ny fane.\n\n1. [Åbn Coops login]({link}) og indtast din e-mail eller dit telefonnummer.\n2. Coop viser **Log ind med MitID**. **Før du trykker Fortsæt**, kopierer du sidens adresse fra adresselinjen, indsætter den herunder og indsender.",
+        "data": {
+          "address": "Adresse fra browseren"
+        },
+        "data_description": {
+          "address": "Hele adressen fra browserens adresselinje."
+        }
+      },
+      "login_next": {
+        "title": "Fortsæt login hos Coop",
+        "description": "[Åbn den næste adresse]({link}) i den samme browser.\n\n- Hvis den åbner MitID: log ind med MitID. Du ender på en Coop-side, der beder om at åbne appen. Kopiér sidens adresse, indsæt den herunder og indsend.\n- Hvis den ender på en fejlside med en adresse, der starter med `https://mobile-app/auth-redirect`: så er login slut. Kopiér hele adressen, indsæt den herunder og indsend. Gør det inden for få minutter.",
+        "data": {
+          "address": "Adresse fra browseren"
+        },
+        "data_description": {
+          "address": "Hele adressen fra browserens adresselinje."
+        }
+      },
+      "pick_list": {
+        "title": "Vælg den delte liste",
+        "description": "Din Coop-konto har flere indkøbslister. Vælg den, der skal bruges.",
+        "data": {
+          "list_id": "Indkøbsliste"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Log ind hos Coop igen",
+        "description": "Coop accepterer ikke længere det gemte login. Indsend for at logge ind igen med din e-mail og MitID. Den valgte liste og MCP-tokenet forbliver som de er."
+      }
+    },
+    "error": {
+      "cannot_connect": "Kunne ikke nå Coop, eller Coop gav et svar, der ikke blev forstået. Prøv igen senere.",
+      "bad_address": "Denne adresse fortsætter ikke dette login. Indsæt hele adressen fra browserens adresselinje. Hvis det bliver ved med at fejle, så luk dialogen og start forfra.",
+      "code_refused": "Coop afviste login; det har måske taget for lang tid. Åbn det nye link herunder og log ind igen.",
+      "unknown_list": "Vælg en af de viste lister."
+    },
+    "abort": {
+      "single_instance_allowed": "Coop er allerede sat op.",
+      "cannot_connect": "Kunne ikke læse indkøbslisterne fra Coop. Prøv opsætningen igen senere.",
+      "no_lists": "Coop-kontoen har ingen indkøbsliste.",
+      "reauth_successful": "Logget ind hos Coop igen."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "MCP-token",
+        "description": "Agenter forbinder til Coops MCP-server med et MCP-token. Uden et token er MCP-serveren slået fra.",
+        "menu_options": {
+          "create_token": "Opret MCP-token",
+          "remove_token": "Fjern MCP-token"
+        }
+      },
+      "create_token": {
+        "title": "Nyt MCP-token",
+        "description": "Kopiér dette token nu; det vises kun én gang:\n\n`{token}`\n\nIndsend for at slå det til. Det erstatter et tidligere token, som holder op med at virke. En agent sender det i headeren `Authorization: Bearer`, efterfulgt af et mellemrum og tokenet."
+      }
+    }
+  }
+}

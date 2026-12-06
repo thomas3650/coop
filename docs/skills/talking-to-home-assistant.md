@@ -2,19 +2,30 @@
 
 ## This repo's business
 
-The Coop custom integration and the [shared list](../domain-language.md#dl-shared-list)'s to-do entity on [the owner's real Home Assistant](../domain-language.md#dl-real-ha), nothing else.
+The Coop custom integration on [the owner's real Home Assistant](../domain-language.md#dl-real-ha): its config entry, its options (the [MCP token](../domain-language.md#dl-mcp-token)) and its [MCP server](../domain-language.md#dl-mcp-server), nothing else. Version 1 has no entity: no to-do entity, no refresh button, no sensor.
 
 ## Not this repo's
 
-Dashboards (adding the list card to the real dashboard is the owner's job), automations, areas, labels, and other integrations or add-ons.
+Dashboards, automations, areas, labels, and other integrations or add-ons.
+
+## The Coop MCP server is a live request
+
+Every tool call to the Coop MCP server on the owner's real Home Assistant, or on a dev Home Assistant logged in to the real Coop, is a request to Coop on the owner's login. It needs the owner's fresh yes, as any live request does ([`AGENTS.md`, Live requests](../../AGENTS.md#live-requests)). A yes covers that one run.
+
+| Tools | What they do to the owner's account |
+| --- | --- |
+| `get_shared_list`, `list_receipts`, `get_receipt` | Read only; a `get_receipt` for a receipt still cached (the 100 most recently read, until Home Assistant restarts) sends nothing |
+| `add_item`, `mark_as_shopped`, `put_back` | Change the family's real list, then read it. Ask for each change, naming the items |
+
+No tool deletes, clears or renames, so an item added by mistake stays until someone deletes it in the Coop app.
 
 ## Never
 
-- **Never delete an item from the Coop list or clear Indkøbte varer** (`ha_remove_todo_item` or "remove completed items" on the Coop list's entity): not from here, whatever the reason ([R-LIST-6](../requirements.md#r-list-6), [D1](../decisions.md#d1-never-delete-items-or-clear-indkøbte-varer)).
-- **Never add or tick an item on the real list without asking for that action:** `ha_set_todo_item` changes the family's real list — ask for each one, or use the dev Home Assistant instead.
-- **Never press the integration's refresh button or call `homeassistant.update_entity` without asking:** `ha_call_service` sends a live request to Coop ([`AGENTS.md`, Live requests](../../AGENTS.md#live-requests)).
-- **Never let an unscrubbed Home Assistant log leave the session:** scrub it first and take only the lines the question needs into a doc, issue, or PR. List content is personal data ([redaction](../api-standard.md#redaction)).
-- **Never replay a change after an unknown outcome** (timeout or dropped connection): read the state back first.
+- **Never call a Coop MCP tool without the owner's fresh yes** (above).
+- **Never create, replace or remove the MCP token without asking:** a new one stops every agent that holds the old one.
+- **Never write the MCP token anywhere in this repo,** or in a doc, issue, PR or log.
+- **Never replay a change after an unknown outcome** (timeout or dropped connection): read the list back first, on a yes.
+- **Never let an unscrubbed Home Assistant log leave the session:** scrub it first and take only the lines the question needs into a doc, issue, or PR. List and receipt content is personal data ([redaction](../api-standard.md#redaction)).
 
 ## One session at a time
 
@@ -22,11 +33,11 @@ This project runs one Coop session at a time ([R-ACCOUNT-2](../requirements.md#r
 
 ## The way to the box
 
-Reached through the Home Assistant MCP tools (`ha_*`) only; no `curl`, REST, websocket, or SSH fallback.
+Reached through the Home Assistant MCP tools (`ha_*`) only; no `curl`, REST, websocket, or SSH fallback. The Coop MCP server is reached only through an MCP client the owner has registered with the MCP token, on a fresh yes; never by a request built by hand.
 
-## Where the MCP server is registered
+## Where the Home Assistant MCP tools are registered
 
-Antigravity's user config (`~/.gemini/config/mcp_config.json` / Customizations). There is no `.mcp.json` in this repo, and the token stays out of this repo.
+The Home Assistant MCP tools (`ha_*`), not the Coop MCP server, are registered in Antigravity's user config (`~/.gemini/config/mcp_config.json` / Customizations). There is no `.mcp.json` in this repo, and its token stays out of this repo.
 
 ## Dev Home Assistant
 
@@ -38,4 +49,4 @@ Installed and updated as a HACS custom repository (`ha_manage_hacs`, on the owne
 
 ## Tools this repo has no business with
 
-`ha_remove_todo_item` (never delete from the Coop list, [R-LIST-6](../requirements.md#r-list-6)), plus any dashboard, automation, area, label, or add-on management tools.
+Any dashboard, automation, area, label, or add-on management tools.

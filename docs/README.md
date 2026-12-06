@@ -5,7 +5,7 @@ per fact: find the row before writing.
 
 | Doc | Holds | Read it when | Update it when |
 | --- | --- | --- | --- |
-| [`../README.md`](../README.md) | What it is, status, setup, runnable commands and what they cost | First look at the repo | What a user sees or runs changes |
+| [`../README.md`](../README.md) | What it is, what version 1 does, install, setup, the MCP token, connecting an agent, runnable commands and what they cost | First look at the repo | What a user sees or runs changes |
 | [`../AGENTS.md`](../AGENTS.md) | Layout, commands, non-negotiable rules, live-request rules | Starting any work here | A hard rule, a command, or the layout changes |
 | [`way-of-working.md`](way-of-working.md) | The flow per change, reviews, conventions, how docs are kept, names and boundaries | Doing non-trivial work | The process changes |
 | [`requirements.md`](requirements.md) | What the repo must do and for whom: numbered user stories (`R-<AREA>-<n>`), the target state | Writing or reviewing a spec | A requirement is added, changed or removed, in the same PR |
@@ -18,7 +18,7 @@ per fact: find the row before writing.
 | [`api-standard.md`](api-standard.md) | The shape every `api.md` entry takes, redaction list, and review checklist | Adding or reviewing an `api.md` entry | The API documentation standard itself changes |
 | [`reverse-engineering.md`](reverse-engineering.md) | How this project's capture rig differs from the owner's other reverse-engineered repos | Preparing or reviewing a capture | The capture rig or its rules change |
 | [`releasing.md`](releasing.md) | PR titles, versioning, how a merge releases, and what differs from HA-NortecGo's release rules | Titling a PR or cutting a release | The release workflows change |
-| [`skills/talking-to-home-assistant.md`](skills/talking-to-home-assistant.md) | This repo's facts for the `talking-to-home-assistant` skill: owned entities, nevers, session rule, and dev Home Assistant | Before calling Home Assistant MCP tools | The integration's Home Assistant boundaries or rules change |
+| [`skills/talking-to-home-assistant.md`](skills/talking-to-home-assistant.md) | This repo's facts for the `talking-to-home-assistant` skill: what the integration owns, the Coop MCP server as a live request, nevers, session rule, and dev Home Assistant | Before calling Home Assistant MCP tools or the Coop MCP server | The integration's Home Assistant boundaries or rules change |
 | [`skills/examining-endpoints.md`](skills/examining-endpoints.md) | This repo's facts for the `examining-endpoints` skill: Coop hosts, call costs, sources, scrubber, and calls never sent | Before inspecting or calling any Coop endpoint | Coop hosts, API sources, or live-request rules change |
 | [`research/README.md`](research/README.md) | Dated snapshots of what a live request or experiment showed | Checking measured evidence from captures or experiments | Adding a new dated research file |
 | [`superpowers/specs/`](superpowers/specs/) | Design specs, one per phase or change; snapshots | Before changing a designed area | Never after merge (except "Not in this phase" while a phase is underway) |
