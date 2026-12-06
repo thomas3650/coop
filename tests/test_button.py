@@ -1,11 +1,12 @@
-"""The refresh button: a press reads the list at once; presses close together share one read."""
+"""The refresh button: a press reads the list and the last receipt at once; presses close together
+share one read of each."""
 
 from datetime import timedelta
 from typing import Any
 
 import pytest
 from coop_helpers import logged_in
-from fake_coop import LIST_PATH, FakeCoop
+from fake_coop import LIST_PATH, RECEIPT_PATH, FakeCoop
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
@@ -24,6 +25,7 @@ pytest_plugins = ["coop_fixtures"]
 
 BUTTON = "button.coop_refresh_list"
 ITEMS = f"{LIST_PATH}/1001/items"
+RECEIPT_LIST = f"{RECEIPT_PATH}/list"
 
 
 @pytest.fixture(autouse=True)
@@ -89,3 +91,23 @@ async def test_presses_close_together_share_one_read(
     await hass.async_block_till_done(wait_background_tasks=True)
     # The first press reads at once; the other two share one read at the end of the cool-down.
     assert len(fake.sent("GET", ITEMS)) == 2
+
+
+async def test_a_press_reads_the_last_receipt_too(
+    hass: HomeAssistant, entry: MockConfigEntry, fake: FakeCoop
+) -> None:
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=11))
+    await press(hass)
+    assert len(fake.sent("GET", ITEMS)) == 1
+    assert len(fake.sent("GET", RECEIPT_LIST)) == 1
+
+
+async def test_presses_close_together_share_one_receipt_read(
+    hass: HomeAssistant, entry: MockConfigEntry, fake: FakeCoop
+) -> None:
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=11))
+    for _ in range(3):
+        await press(hass)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=11))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(fake.sent("GET", RECEIPT_LIST)) == 2

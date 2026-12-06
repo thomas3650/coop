@@ -54,11 +54,12 @@
     "step": {
       "init": {
         "title": "Coop options",
-        "description": "The MCP token lets agents connect to the Coop MCP server; without one, the MCP server is off. The read interval sets how often Home Assistant reads the shared list.",
+        "description": "The MCP token lets agents connect to the Coop MCP server; without one, the MCP server is off. The read interval sets how often Home Assistant reads the shared list, the receipt interval how often it reads the last receipt.",
         "menu_options": {
           "create_token": "Create MCP token",
           "remove_token": "Remove MCP token",
-          "read_interval": "Read interval"
+          "read_interval": "Read interval",
+          "receipt_interval": "Receipt interval"
         }
       },
       "create_token": {
@@ -70,6 +71,13 @@
         "description": "How often Home Assistant reads the shared list from Coop, in minutes. Each read is one call on your Coop login; the refresh button reads it at once.",
         "data": {
           "read_interval_minutes": "Minutes between reads"
+        }
+      },
+      "receipt_interval": {
+        "title": "Receipt interval",
+        "description": "How often Home Assistant reads the last receipt from Coop, in hours. Each read is one call on your Coop login, and one more when there is a new receipt; the refresh button reads it at once.",
+        "data": {
+          "receipt_interval_hours": "Hours between reads"
         }
       }
     }
@@ -83,6 +91,11 @@
     "button": {
       "refresh_list": {
         "name": "Refresh list"
+      }
+    },
+    "sensor": {
+      "last_receipt": {
+        "name": "Last receipt"
       }
     }
   },
@@ -101,6 +114,31 @@
     },
     "coop_failed": {
       "message": "Coop could not be reached, or gave an answer Home Assistant did not understand. Try again later."
+    },
+    "invalid_input": {
+      "message": "Invalid input: {reason}."
+    },
+    "receipt_not_found": {
+      "message": "No receipt with that id was found among the receipts read from Coop."
+    },
+    "not_loaded": {
+      "message": "Coop is not set up in Home Assistant, or not loaded."
+    }
+  },
+  "services": {
+    "get_receipts": {
+      "name": "Get receipts",
+      "description": "Reads your Coop receipts: the latest 25 with nothing given, every receipt since a date, or one receipt with its lines. Give a date or a receipt id, not both.",
+      "fields": {
+        "since": {
+          "name": "Since",
+          "description": "Every receipt bought on or after this day, read back 25 at a time, 2 seconds apart, at most 250; the answer says whether it reached the day."
+        },
+        "receipt_id": {
+          "name": "Receipt id",
+          "description": "One receipt's id from the list, answered with its lines, or unparsed with none when its numbers do not add up."
+        }
+      }
     }
   }
 }

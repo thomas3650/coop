@@ -16,17 +16,22 @@ What it is for: [requirements](docs/requirements.md). Documentation map:
   ([marks it as shopped](docs/domain-language.md#dl-mark-as-shopped)) and unticks it
   ([puts it back](docs/domain-language.md#dl-put-back)), and a
   [refresh button](docs/domain-language.md#dl-refresh-button) reads the list at once.
+- **Receipts in Home Assistant:** a [Last receipt](docs/domain-language.md#dl-last-receipt) sensor
+  shows when, where, the total and what was bought, and the
+  [get receipts](docs/domain-language.md#dl-get-receipts-action) action answers a script or Assist
+  with the latest 25 receipts, every receipt since a date, or one receipt with its lines.
 - **An MCP server for agents**, served by Home Assistant itself: an agent reads the
   [shared list](docs/domain-language.md#dl-shared-list), adds items,
   [marks one as shopped](docs/domain-language.md#dl-mark-as-shopped) and
-  [puts one back](docs/domain-language.md#dl-put-back), and reads the owner's latest 25
-  [receipts](docs/domain-language.md#dl-receipt).
+  [puts one back](docs/domain-language.md#dl-put-back), and reads the owner's
+  [receipts](docs/domain-language.md#dl-receipt): the latest 25, or every one since a date.
 - **Never deletes:** neither Home Assistant nor a tool deletes or renames an item or clears
   Indkøbte varer ([D1](docs/decisions.md#d1-never-delete-items-or-clear-indkøbte-varer)). Taking
   an item off the list is ticking it.
 - **Calls Coop gently:** the list is read once per [read interval](docs/domain-language.md#dl-read-interval)
   (an hour by default), on the refresh button, after each change, and when an agent calls a tool;
-  one call at a time.
+  the last receipt once per [receipt interval](docs/domain-language.md#dl-receipt-interval) (3 hours
+  by default) and on the refresh button; one call at a time.
 
 ## Install
 
@@ -55,8 +60,10 @@ open throughout.
 6. **The list:** if the Coop account has one shopping list, it is used. With several, choose the
    shared one.
 
-After setup, Home Assistant reads the list once, then once per read interval. Besides that, Coop is
-called only when someone changes the list, presses the refresh button, or an agent calls a tool.
+After setup, Home Assistant reads the list and the last receipt once, then the list once per read
+interval and the last receipt once per receipt interval. Besides that, Coop is called only when
+someone changes the list, presses the refresh button, calls the get receipts action, or an agent
+calls a tool.
 
 ### Show the list on a dashboard
 
@@ -78,6 +85,34 @@ Add the **Coop Refresh list** button next to it: the card has no refresh of its 
 Assistant's reads of the list, 60 by default, from 15 to 1440. Each read is one call on the owner's
 Coop login. The change costs no read of its own; it applies from the next read.
 
+### The last receipt
+
+The sensor **Coop Last receipt**, on the device **Coop**, has the purchase time as its state. Its
+attributes are the store, the total in øre and in kroner, whether the receipt was parsed, and for a
+parsed receipt the number of lines and the lines themselves: text, quantity, line total and
+discounts. A receipt whose numbers do not add up shows no lines. Home Assistant's history keeps
+every attribute except the lines.
+
+Each read is one call for the receipt list; a purchase not seen before adds one call for its page.
+After a restart of Home Assistant, the newest receipt's page is read again.
+
+*Settings → Devices & services → Coop → Configure → Receipt interval*: the hours between reads of
+the last receipt, 3 by default, from 1 to 24. The **Coop Refresh list** button reads the last
+receipt too.
+
+### The get receipts action
+
+*Developer tools → Actions → Coop: Get receipts*, or a script, with the response kept in a
+variable. Nothing is read until it is called.
+
+| Given | Answer | Calls on Coop |
+| --- | --- | --- |
+| nothing | the latest 25 receipts: id, purchase time, store and total | one |
+| **Since**, a date | every receipt bought on or after that day, and whether the answer reached the day | one per 25 receipts, 2 seconds apart, 10 at most (250 receipts) |
+| **Receipt id** | that receipt with its lines | none if Home Assistant has read it before; otherwise one, or two when the id is not among the receipts already read |
+
+A date and a receipt id together are refused. Lines come for one receipt at a time.
+
 ### An agent in the house
 
 An [agent](docs/domain-language.md#dl-agent) running in Home Assistant, such as an AI conversation
@@ -88,7 +123,7 @@ agent or an agent App, reaches the list in one of two ways, or both:
 | Needs | *Coop Shared list* exposed to Assist (*Settings → Voice assistants → Expose*), and a conversation agent allowed to control Home Assistant | The [MCP token](#create-the-mcp-token), and the agent connected ([below](#connect-an-agent)) |
 | Reads | The list as Home Assistant last read it: up to one [read interval](#the-read-interval) old, unless the *Coop Refresh list* button is pressed first | Fresh from Coop on every call |
 | Changes | Add an item; mark one as done (shopped). A request to remove one is refused | Everything in [the tools](#the-tools): add many at once, mark as shopped, put back |
-| Receipts | No | Yes |
+| Receipts | The [Last receipt](#the-last-receipt) sensor and, from a script, the [get receipts action](#the-get-receipts-action) | Yes |
 
 How an agent uses the list, either way:
 
@@ -152,7 +187,7 @@ HTTPS address (Nabu Casa or a reverse proxy). Setting that up is the owner's, ou
 | `add_item` | Adds 1–50 free-text items, each with amount 1, in one call; answers the added items and the list | One add, then a read of the list |
 | `mark_as_shopped` | Moves an open item to Indkøbte varer; answers the list | One change, then a read of the list |
 | `put_back` | Moves an item in Indkøbte varer back to the open items; answers the list | One change, then a read of the list |
-| `list_receipts` | The owner's latest 25 receipts: id, purchase time, store and total | A read of the receipt list |
+| `list_receipts` | The owner's latest 25 receipts: id, purchase time, store and total. With `since`, a date, every receipt bought on or after that day, and whether the answer reached the day | A read of the receipt list; with `since`, one per 25 receipts, 2 seconds apart, 10 at most |
 | `get_receipt` | One receipt's lines, quantities, prices, discounts and totals, or *unparsed* when its numbers do not add up | A read of the receipt; none while it is cached (the 100 most recently read, until Home Assistant restarts) |
 
 Besides those calls:
@@ -242,4 +277,4 @@ scripts/develop
 
 | Runnable | What it costs |
 |---|---|
-| The dev Home Assistant | Starting it sends nothing to Coop. Setting up the integration does: reading the app's configuration, the login, and reading the lists; so does loading it after that (one read of the list), every read interval, every change from the to-do entity, a press of the refresh button, every MCP tool call, and the confirm step of a re-login. On the real Coop each needs the owner's yes, and the owner's real Home Assistant must not hold the Coop login at the same time ([`AGENTS.md`, Live requests](AGENTS.md#live-requests)). |
+| The dev Home Assistant | Starting it sends nothing to Coop. Setting up the integration does: reading the app's configuration, the login, and reading the lists; so does loading it after that (one read of the list, one of the receipt list and one of the newest receipt), every read interval, every receipt interval, every call of the get receipts action, every change from the to-do entity, a press of the refresh button, every MCP tool call, and the confirm step of a re-login. On the real Coop each needs the owner's yes, and the owner's real Home Assistant must not hold the Coop login at the same time ([`AGENTS.md`, Live requests](AGENTS.md#live-requests)). |

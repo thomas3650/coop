@@ -1,0 +1,7 @@
+{
+  "services": {
+    "get_receipts": {
+      "service": "mdi:receipt-text"
+    }
+  }
+}

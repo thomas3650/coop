@@ -416,6 +416,7 @@ The owner's latest receipts, newest first.
 | Name | In | Type | Required | Notes |
 |---|---|---|---|---|
 | limit | query | integer | unknown | the app sent `25`; never seen without it |
+| cursor | query | string | no | the `nextCursor` of the page before; left out on the first page (measured 2026-12-06, this project's call; the app's use inferred from app 26.12.0) |
 
 The host is `https://api.coopdk.lobyco.net/`. The call carries the headers of every shopping-list call, and the
 access token's audience includes `https://api.coopdk.lobyco.net/receipts` (measured 2026-12-05, app 26.12.0).
@@ -442,7 +443,13 @@ changes anything on the server is not known. Who-else-calls: the app, when its r
 
 **Errors** — none captured.
 
-**Notes** — how the app asks for the page after `nextCursor` was not captured (Unknown 9).
+**Notes** — the first page's call carries the query key `limit` alone and no `X-ActionName` header (measured
+2026-12-05, app 26.12.0). The app asks for each next page with `limit` 25 and `cursor` set to the page before's
+`nextCursor`, and stops when `nextCursor` is null (inferred from app 26.12.0,
+[static read](research/2026-12-06-receipt-paging-static-read.md)). Sent that way by this project, four pages in a
+row, 2 seconds apart, each answered 200 with the next 25 receipts, older than the page before, and a new
+`nextCursor` (measured 2026-12-06, this project's call, not the app's). How the last page ends was not reached
+(Unknown 9).
 
 ## GET receipt-integration/coopdk/mobile-app/v1/receipt/{receiptId}
 
@@ -499,6 +506,6 @@ Each is open until a capture answers it; an answered item is deleted.
 7. What the login by member number asks for.
 8. What a desktop browser does with the `coop-member://` hand-back link itself, when its `returnUrl`
    is not opened by hand.
-9. How the app asks for the receipt page after `nextCursor`.
+9. Whether the receipt list's last page leaves `nextCursor` out or sends null, and how far back the list goes.
 10. Whether every receipt's `localPurchaseTimestamp` is Danish local time: one receipt's own face showed the same
     clock time as the field, which ends in `Z`.

@@ -216,6 +216,10 @@ class FakeCoop:
         self.omit_refresh_token = False
         self.token_delay = 0.0
         self.compress_receipts = False
+        # The last page of the receipt list leaves `nextCursor` out instead of sending null.
+        self.omit_last_cursor = False
+        # Send this as every page's `nextCursor`, whatever the page, when set.
+        self.forced_cursor: str | None = None
         # Answer every Bearer call with 401, whatever the token.
         self.reject_bearer = False
         self.lists = _default_lists()
@@ -446,6 +450,13 @@ class FakeCoop:
         if not self._authorized(request):
             return web.json_response({}, status=401)
         limit = int(request.query.get("limit", "25"))
+        cursor = request.query.get("cursor")
+        if cursor is None:
+            start = 0
+        elif cursor.startswith("page-") and cursor[5:].isdigit():
+            start = int(cursor[5:])
+        else:
+            return web.json_response({}, status=400)
         receipts = [
             {
                 "receiptId": r.receipt_id,
@@ -453,9 +464,16 @@ class FakeCoop:
                 "storeName": r.store_name,
                 "totalAmount": {"value": r.total_value, "currency": "DKK"},
             }
-            for r in self.receipts[:limit]
+            for r in self.receipts[start : start + limit]
         ]
-        return web.json_response({"receipts": receipts, "nextCursor": "fake-cursor"})
+        body: dict[str, Any] = {"receipts": receipts}
+        if self.forced_cursor is not None:
+            body["nextCursor"] = self.forced_cursor
+        elif start + limit < len(self.receipts):
+            body["nextCursor"] = f"page-{start + limit}"
+        elif not self.omit_last_cursor:
+            body["nextCursor"] = None
+        return web.json_response(body)
 
     async def _receipt(self, request: web.Request) -> web.Response:
         if not self._authorized(request):

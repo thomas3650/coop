@@ -12,7 +12,7 @@ This file is public: no hostnames, IPs, account IDs, or paths from the owner's m
 | --- | --- | --- | --- |
 | Owner's Coop credentials | `.env` locally (gitignored) | Live tests and local dev setup, only with a fresh ask | Access to the owner's Coop account and shared household shopping list |
 | Coop access and refresh tokens | Home Assistant config entry on the owner's Home Assistant, in plain text ([below](#the-coop-tokens-in-the-config-entry)) | The Home Assistant integration at runtime | Ongoing access to the owner's Coop session: the shared shopping list and the owner's receipts |
-| [MCP token](domain-language.md#dl-mcp-token) | Shown once to the owner, then only in the agents' own configuration; Home Assistant keeps only its SHA-256 fingerprint, in the config entry's options | Agents, on every request to the MCP server | The six Coop tools: read and change the shared list, read the owner's latest receipts. Nothing else in the house, and no delete |
+| [MCP token](domain-language.md#dl-mcp-token) | Shown once to the owner, then only in the agents' own configuration; Home Assistant keeps only its SHA-256 fingerprint, in the config entry's options | Agents, on every request to the MCP server | The six Coop tools: read and change the shared list, read the owner's receipts, back to a date at most 250 receipts at a time. Nothing else in the house, and no delete |
 | Raw app traffic captures | Local capture folders (gitignored) | Local flow export and scrubber before any finding is committed | Tokens, member identifiers, and household shopping list contents |
 
 ### The Coop tokens in the config entry
@@ -37,11 +37,12 @@ protection of the Home Assistant host and its backups.
 | --- | --- | --- | --- |
 | In | Recorded traffic captures | Local proxy export | Scrubbed and read by hand before anything is committed ([redaction](api-standard.md#redaction)) |
 | In | Release metadata and PR titles | GitHub Actions pull-request and push events | Passed through environment variables and validated by the release check |
-| In | Requests to the MCP server | Agents, over Home Assistant's HTTP server (from the internet, when the owner gives Home Assistant a public address) | Off (404) without an MCP token; the token check before anything else; a body over 64 KiB answered 413; every tool's input checked against its schema (unknown fields, wrong types, over-long text refused) before anything runs; a receipt id checked for its shape (1–64 letters, digits, `-` or `_`) before it goes into a request path, and refused unless it is among the latest receipts |
+| In | Requests to the MCP server | Agents, over Home Assistant's HTTP server (from the internet, when the owner gives Home Assistant a public address) | Off (404) without an MCP token; the token check before anything else; a body over 64 KiB answered 413; every tool's input checked against its schema (unknown fields, wrong types, over-long text refused) before anything runs; a receipt id checked for its shape (1–64 letters, digits, `-` or `_`) before it goes into a request path, and refused unless it is among the receipts the hub has read since it loaded; `since` checked as a date, `YYYY-MM-DD`, not after today |
+| In | The get receipts action | Any Home Assistant user, script or automation of the house: Home Assistant does not limit an action to admins | `since` and a receipt id checked at the action's schema and again as for the MCP server; both together refused; a walk at most 10 pages, 2 seconds apart, with 2 seconds between one walk's last page and the next walk's first; lines only for one receipt |
 | In | Addresses pasted into setup | The owner's browser | Capped at 8192 characters; read as data and accepted only as a continuation of this login's own request |
 | In | Coop's answers | Coop hosts | Every answer read up to 1,000,000 bytes, then refused; an answer of an unexpected shape is a failure, not a guess |
 | In | Coop's receipt page (HTML) | Coop's receipt host | Parsed into fields and never rendered or passed on; the member number, transaction and receipt numbers, payment and address dropped at the parse; a page whose sums do not agree is answered as unparsed |
-| Out | Coop API requests | Coop hosts observed in app captures | Deselected in offline test runs; live runs and captures require a fresh ask ([`AGENTS.md`](../AGENTS.md#live-requests)). At runtime only on an agent's tool call or a setup step the owner submits, one at a time, and none after a [refused refresh](domain-language.md#dl-refused-refresh) |
+| Out | Coop API requests | Coop hosts observed in app captures | Deselected in offline test runs; live runs and captures require a fresh ask ([`AGENTS.md`](../AGENTS.md#live-requests)). At runtime: the list once per [read interval](domain-language.md#dl-read-interval) and the last receipt once per [receipt interval](domain-language.md#dl-receipt-interval); otherwise only on a change to the list, the refresh button, the get receipts action, an agent's tool call, or a setup step the owner submits. One at a time, and none after a [refused refresh](domain-language.md#dl-refused-refresh) |
 
 ## What it never does
 
@@ -54,8 +55,10 @@ The rules in [`AGENTS.md`](../AGENTS.md#non-negotiable-rules) and:
 - Never offers an MCP tool that deletes, clears or renames; the client's request path does not send a delete.
 - Never stores the MCP token, and never logs it, a Coop token, a login code or a pasted address: the integration's one log line names a tool and an error's type.
 - Never accepts a Home Assistant login on the MCP server: only the MCP token opens it.
-- Never calls Coop in the background.
-- Never hands an agent a receipt's member number, transaction or receipt numbers, payment lines or the store's address.
+- Never calls Coop in the background beyond the two scheduled reads, the list and the last receipt, each no more often than its interval allows.
+- Never hands an agent, the action or the sensor a receipt's member number, transaction or receipt numbers, payment lines or the store's address.
+
+Every user of the house's Home Assistant can read the owner's receipts: the [Last receipt](domain-language.md#dl-last-receipt) sensor shows the newest one with its lines, and the get receipts action answers anyone who may call actions. Its lines never enter Home Assistant's history.
 
 ## What keeps it so
 

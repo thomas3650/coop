@@ -22,5 +22,10 @@ OPT_READ_INTERVAL = "read_interval_minutes"
 DEFAULT_READ_INTERVAL = 60
 MIN_READ_INTERVAL = 15
 MAX_READ_INTERVAL = 1440
+# Hours between the receipt coordinator's reads of the last receipt.
+OPT_RECEIPT_INTERVAL = "receipt_interval_hours"
+DEFAULT_RECEIPT_INTERVAL = 3
+MIN_RECEIPT_INTERVAL = 1
+MAX_RECEIPT_INTERVAL = 24
 
 MCP_PATH = "/api/coop_dk/mcp"
