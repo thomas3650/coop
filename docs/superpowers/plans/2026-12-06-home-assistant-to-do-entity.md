@@ -142,12 +142,12 @@ Approving this plan approves these.
 
 **Files:** `tests/test_mcp.py`.
 
-- [ ] **Step 1:** Write the failing tests against the fake Coop: an MCP `add_item` and an MCP `mark_as_shopped`
+- [x] **Step 1:** Write the failing tests against the fake Coop: an MCP `add_item` and an MCP `mark_as_shopped`
   show on the to-do entity at once, with no read beyond the tool's own; an MCP call while the coordinator is
   updating waits for it (one call to Coop at a time).
-- [ ] **Step 2:** Run. Expected: FAIL, or PASS if Tasks 1–2 already cover it; then the test stays as the pin.
-- [ ] **Step 3:** Fix what fails.
-- [ ] **Step 4:** Run, then `./scripts/check`. Expected: PASS. Commit, push.
+- [x] **Step 2:** Run. Expected: FAIL, or PASS if Tasks 1–2 already cover it; then the test stays as the pin.
+- [x] **Step 3:** Fix what fails.
+- [x] **Step 4:** Run, then `./scripts/check`. Expected: PASS. Commit, push.
 
 ### Task 7: Docs
 
