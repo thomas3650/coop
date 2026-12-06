@@ -23,7 +23,7 @@ async def async_setup_entry(
     async_add_entities([CoopRefreshList(entry.runtime_data.coordinator)])
 
 
-class CoopRefreshList(CoopEntity, ButtonEntity):
+class CoopRefreshList(CoopEntity[CoopCoordinator], ButtonEntity):
     """Read the shared list now."""
 
     def __init__(self, coordinator: CoopCoordinator) -> None:

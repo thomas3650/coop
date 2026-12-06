@@ -92,6 +92,11 @@
       "refresh_list": {
         "name": "Refresh list"
       }
+    },
+    "sensor": {
+      "last_receipt": {
+        "name": "Last receipt"
+      }
     }
   },
   "exceptions": {

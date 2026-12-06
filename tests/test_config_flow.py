@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, quote, urlencode, urlsplit
 import aiohttp
 import pytest
 from coop_helpers import logged_in
-from fake_coop import LIST_PATH, FakeCoop, FakeList
+from fake_coop import LIST_PATH, RECEIPT_PATH, FakeCoop, FakeList
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
@@ -111,9 +111,12 @@ async def test_the_whole_setup_with_one_list(
     assert [(r.method, r.path) for r in fake.requests] == [
         ("POST", "/oauth2/token"),
         ("GET", LIST_PATH),
-        # The new entry loads, and reads the list once for the to-do entity.
+        # The new entry loads, and reads the list once for the to-do entity and the last
+        # receipt once for its sensor.
         ("GET", "/appconfig/v1/AppConfiguration"),
         ("GET", f"{LIST_PATH}/1001/items"),
+        ("GET", f"{RECEIPT_PATH}/list"),
+        ("GET", f"{RECEIPT_PATH}/rcpt-0002"),
     ]
 
 

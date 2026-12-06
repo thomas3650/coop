@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 from coop_helpers import logged_in
-from fake_coop import LIST_PATH, FakeCoop
+from fake_coop import LIST_PATH, RECEIPT_PATH, FakeCoop
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
@@ -47,7 +47,7 @@ def state_of(entry: MockConfigEntry) -> ConfigEntryState:
     return state
 
 
-async def test_loading_an_entry_reads_the_list_once(
+async def test_loading_an_entry_reads_the_list_and_the_last_receipt_once(
     hass: HomeAssistant, ha_http: Any, fake: FakeCoop
 ) -> None:
     held = logged_in(fake)
@@ -70,6 +70,8 @@ async def test_loading_an_entry_reads_the_list_once(
     assert [(r.method, r.path) for r in fake.requests] == [
         ("GET", "/appconfig/v1/AppConfiguration"),
         ("GET", f"{LIST_PATH}/1001/items"),
+        ("GET", f"{RECEIPT_PATH}/list"),
+        ("GET", f"{RECEIPT_PATH}/rcpt-0002"),
     ]
     fake.requests.clear()
 

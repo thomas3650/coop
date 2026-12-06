@@ -49,7 +49,7 @@ async def async_setup_entry(
     async_add_entities([CoopSharedList(entry.runtime_data.coordinator)])
 
 
-class CoopSharedList(CoopEntity, TodoListEntity):
+class CoopSharedList(CoopEntity[CoopCoordinator], TodoListEntity):
     """The family's shared list."""
 
     _attr_supported_features = (

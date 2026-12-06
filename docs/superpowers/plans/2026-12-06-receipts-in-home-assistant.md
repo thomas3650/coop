@@ -103,12 +103,12 @@ Approving this plan approves these.
 **Files:** `custom_components/coop_dk/coordinator.py`, `sensor.py` (new), `__init__.py`, `strings.json`,
 `translations/`, `tests/test_sensor.py` (new).
 
-- [ ] **Step 1:** Failing tests: the sensor's state is the purchase time and its attributes match a parsed receipt;
+- [x] **Step 1:** Failing tests: the sensor's state is the purchase time and its attributes match a parsed receipt;
   an unparsed receipt has no lines and parsed false; the lines are in `_unrecorded_attributes`; the interval follows
   the option; a failed read makes the sensor unavailable; a refused login starts re-authentication.
-- [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement, and add the sensor platform.
-- [ ] **Step 4:** Run `./scripts/check`. Expected: PASS. Commit.
+- [x] **Step 2:** Run them. Expected: FAIL.
+- [x] **Step 3:** Implement, and add the sensor platform.
+- [x] **Step 4:** Run `./scripts/check`. Expected: PASS. Commit.
 
 ### Task 5: The refresh button reads the receipt too
 

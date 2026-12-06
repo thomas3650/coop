@@ -92,6 +92,11 @@
       "refresh_list": {
         "name": "Opdatér liste"
       }
+    },
+    "sensor": {
+      "last_receipt": {
+        "name": "Seneste kvittering"
+      }
     }
   },
   "exceptions": {

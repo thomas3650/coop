@@ -19,7 +19,13 @@ from .const import (
     DOMAIN,
 )
 from .coop_client import Tokens
-from .coordinator import CoopCoordinator, CoopRuntime, read_interval
+from .coordinator import (
+    CoopCoordinator,
+    CoopReceiptCoordinator,
+    CoopRuntime,
+    read_interval,
+    receipt_interval,
+)
 from .hub import Hub
 from .mcp import CoopMcpView
 
@@ -27,7 +33,7 @@ CONFIG_SCHEMA = cv.empty_config_schema(DOMAIN)
 
 type CoopConfigEntry = ConfigEntry[CoopRuntime]
 
-PLATFORMS = [Platform.BUTTON, Platform.TODO]
+PLATFORMS = [Platform.BUTTON, Platform.SENSOR, Platform.TODO]
 
 
 def tokens_data(tokens: Tokens) -> dict[str, str | float]:
@@ -47,7 +53,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: CoopConfigEntry) -> bool:
-    """Make the hub and the coordinator, and read the list once for the entities.
+    """Make the hub and the coordinators, and read the list and the last receipt once for the
+    entities.
 
     A failed first read leaves the entry loaded and the entities unavailable until the next read;
     raising here instead would have Home Assistant retry the setup on its own.
@@ -73,16 +80,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: CoopConfigEntry) -> bool
         on_login_needed=login_needed,
     )
     coordinator = CoopCoordinator(hass, entry, hub)
-    entry.runtime_data = CoopRuntime(hub, coordinator)
+    receipt_coordinator = CoopReceiptCoordinator(hass, entry, hub)
+    entry.runtime_data = CoopRuntime(hub, coordinator, receipt_coordinator)
     await coordinator.async_refresh()
+    await receipt_coordinator.async_refresh()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_options_changed))
     return True
 
 
 async def _options_changed(hass: HomeAssistant, entry: CoopConfigEntry) -> None:
-    """A new read interval takes effect without a reload, so it costs no read."""
+    """A new read or receipt interval takes effect without a reload, so it costs no read."""
     entry.runtime_data.coordinator.update_interval = read_interval(entry.options)
+    entry.runtime_data.receipt_coordinator.update_interval = receipt_interval(entry.options)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: CoopConfigEntry) -> bool:
