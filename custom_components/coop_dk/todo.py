@@ -77,13 +77,14 @@ class CoopSharedList(CoopEntity, TodoListEntity):
 
     async def async_update_todo_item(self, item: TodoItem) -> None:
         """Tick or untick. A changed name or description is refused, and nothing is sent; the item's
-        own name and description sent back unchanged, as some cards do on save, are no change."""
+        own name and description sent back unchanged, as some cards do on save, are no change, and
+        so is no description at all, as Assist's "mark as done" sends."""
         known = self._known(item.uid)
         if item.summary != known.name:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="rename_refused"
             )
-        if item.description != quantity_text(known):
+        if item.description is not None and item.description != quantity_text(known):
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="description_refused"
             )

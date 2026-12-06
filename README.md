@@ -76,7 +76,7 @@ Add the **Coop Refresh list** button next to it: the card has no refresh of its 
 
 *Settings → Devices & services → Coop → Configure → Read interval*: the minutes between Home
 Assistant's reads of the list, 60 by default, from 15 to 1440. Each read is one call on the owner's
-Coop login. The change applies at once, with no read of its own.
+Coop login. The change costs no read of its own; it applies from the next read.
 
 ### Create the MCP token
 

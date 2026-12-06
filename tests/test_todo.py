@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 from coop_helpers import logged_in
 from fake_coop import LIST_PATH, FakeCoop, FakeItem
-from homeassistant.components.todo.const import DATA_COMPONENT
+from homeassistant.components.todo.const import DATA_COMPONENT, TodoItemStatus
 from homeassistant.components.todo.entity import TodoItem
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -220,3 +220,13 @@ async def test_a_write_while_a_login_is_needed_sends_nothing(
     with pytest.raises(HomeAssistantError, match="log in again"):
         await entity(hass).async_create_todo_item(TodoItem(summary="Testost"))
     assert fake.requests == []
+
+
+async def test_assist_ticks_an_item_with_a_quantity(
+    hass: HomeAssistant, entry: MockConfigEntry, fake: FakeCoop
+) -> None:
+    """Assist's "mark as done" sends the item without its description."""
+    await entity(hass).async_update_todo_item(
+        TodoItem(uid="2003", summary="Testæg", status=TodoItemStatus.COMPLETED)
+    )
+    assert fake.lists[1001].items[2003].state == "Completed"

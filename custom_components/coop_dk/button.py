@@ -1,6 +1,7 @@
 """The refresh button: reads the shared list at once, since the to-do card has no refresh of its own.
 
-Presses close together share one read: Home Assistant's own cool-down for a requested refresh.
+Home Assistant's own cool-down for a requested refresh keeps it to one read per 10 seconds: a press
+reads at once, and further presses within the cool-down share one read at its end.
 """
 
 from __future__ import annotations
