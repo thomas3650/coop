@@ -136,7 +136,7 @@
         },
         "receipt_id": {
           "name": "Kvitterings-id",
-          "description": "Én kvitterings id fra listen, besvaret med dens linjer, eller som ikke tolket uden linjer, når dens tal ikke går op."
+          "description": "Én kvitterings id fra listen, besvaret med dens linjer, eller som utolket uden linjer, når tallene ikke stemmer."
         }
       }
     }

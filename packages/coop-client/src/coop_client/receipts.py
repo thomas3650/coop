@@ -1,8 +1,8 @@
 """The owner's receipts: the list, page by page, and one receipt's page.
 
 The list comes 25 at a time. The app asks for the next page by sending the previous answer's
-`nextCursor` back as `cursor`, and stops when there is none; that was read in the app's code
-(app 26.12.0), not yet measured.
+`nextCursor` back as `cursor`, and stops when there is none: read in the app's code (app 26.12.0),
+and measured on 2026-12-06 with four pages in a row.
 """
 
 from __future__ import annotations
