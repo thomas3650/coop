@@ -1,11 +1,11 @@
 # The shared list in Home Assistant — design
 
-**Status:** draft, for the owner's review. **Builds on:** the
+**Status:** draft; the owner's three calls answered 2026-12-06. **Builds on:** the
 [Home Assistant and MCP server spec](2026-12-05-home-assistant-and-mcp-server.md#later-home-assistant-entities), whose
 hub, login and client this uses unchanged, and the [phase 1 spec](2026-10-20-coop-shopping-list-design.md#4-the-home-assistant-integration),
 whose entity design this carries forward. **Serves:** [R-LIST-1](../../requirements.md#r-list-1)–[R-LIST-7](../../requirements.md#r-list-7),
 [R-ACCOUNT-1](../../requirements.md#r-account-1), [R-ACCOUNT-2](../../requirements.md#r-account-2).
-**Decision kept:** [D1](../../decisions.md#d1-never-delete-items-or-clear-indkøbte-varer), unless the owner changes it
+**Decision kept:** [D1](../../decisions.md#d1-never-delete-items-or-clear-indkøbte-varer), for this version
 ([Owner's calls](#owners-calls)).
 
 ## Intent
@@ -24,7 +24,22 @@ No custom card is needed. Home Assistant has a **to-do list entity** type, and i
 | The mobile app | The same dashboards. |
 
 The card shows only what the entity supports: with no delete support, it offers no delete and no "clear completed
-items". Any third-party to-do card works too, since the entity is a standard one; this spec adds none.
+items". **The built-in card is the recommended UI.**
+
+### Community cards
+
+Any card that works on a to-do entity can show the list. Four were read on 2026-12-06 (README and, where it
+mattered, source), against what this entity does: add, tick and untick; no delete, no rename, no description.
+
+| Card | Works on this entity? | Why |
+|---|---|---|
+| [Todo Swipe Card](https://github.com/nutteloost/todo-swipe-card) (HACS default, MIT) | **Yes**, for adding and ticking | Several to-do lists in one card, swiped between. Its clear-completed menu is hidden by default. Its edit dialog sends the name back on save, which this entity accepts while the name is unchanged (below); its delete button in that dialog is refused. |
+| [Todo List Card](https://github.com/agoberg85/home-assistant-todo-card) (custom repository, ISC) | Adding and ticking only | Its shopping mode keeps quantity, tags and subtasks as JSON in the item's description, which this entity refuses. Its per-item delete cannot be hidden. |
+| [Shopping List Card](https://github.com/eyalgal/ha-shopping-list-card) (MIT) | **No** | Product tiles to tap. Taking an item off **deletes** it, and quantity is written into the item's name, as `Milk (2)`; this entity refuses both. |
+| [Shopping List Manager Card](https://github.com/thekiwismarthome/shopping-list-manager-card) (MIT) | **No** | Needs its own integration and keeps its own list; it does not show a to-do entity. |
+
+None of them checks whether the entity supports delete before offering it; the built-in card does. A community card
+is the owner's own install on the dashboard; this integration ships none and depends on none.
 
 ## The to-do entity
 
@@ -37,7 +52,7 @@ One entity for the shared list, on the existing hub.
 | Add an item (the text box) | add the item, quantity 1, the text as its name: the same call as the MCP `add_item` |
 | Tick an item | [mark as shopped](../../domain-language.md#dl-mark-as-shopped) |
 | Untick a completed item | [put back](../../domain-language.md#dl-put-back) |
-| Rename an item | refused with a Home Assistant error; nothing is sent |
+| Rename an item | refused with a Home Assistant error; nothing is sent. An update that carries the item's own name back unchanged is not a rename: only its tick is applied. |
 | Delete an item, clear completed items | not offered; refused with a Home Assistant error if called anyway (below) |
 | Reorder | not offered; the order is Coop's |
 
@@ -48,7 +63,8 @@ One entity for the shared list, on the existing hub.
   ([R-LIST-6](../../requirements.md#r-list-6)).
 - **Home Assistant's delete path.** Assist's built-in "remove from list" intent calls an entity's delete without
   checking that it supports delete. So the entity also **refuses a delete** with a Home Assistant error, pinned by a
-  test; nothing reaches Coop.
+  test; nothing reaches Coop. So the list may be exposed to Assist: adding and ticking by voice work, and the
+  README says so.
 
 ## Reading and freshness
 
@@ -72,6 +88,9 @@ these additions:
 - At the default interval the entity adds 24 list reads a day, the same call the app makes when the list opens.
 
 ## Owner's calls
+
+Answered by the owner, 2026-12-06: **1** removing is ticking, for this version; **2** once an hour, as R-LIST-7;
+**3** Assist allowed. The questions as they were put:
 
 1. **"Remove": tick or delete?** Recommended: removing is ticking, as above. D1 stays; nothing the family wrote
    is lost, and a tick by mistake costs one untick. The other way: Home Assistant deletes for real, with the
