@@ -236,3 +236,38 @@ async def test_a_refused_refresh_asks_for_login_and_stops_calls(
         await hub.get_receipt("rcpt-0001")
     assert fake.requests == []
     assert recorder.login_needed == 1
+
+
+async def test_a_listener_hears_every_read(hub: Hub, fake: FakeCoop) -> None:
+    heard: list[list[int]] = []
+    hub.add_list_listener(lambda items: heard.append([i.id for i in items]))
+    await hub.get_list()
+    await hub.add_items(["Mælk"])
+    await hub.mark_as_shopped(2001)
+    await hub.put_back(2001)
+    assert len(heard) == 4
+    assert heard[0] == [2001, 2002]
+    assert len(heard[1]) == 3
+
+
+async def test_a_removed_listener_hears_nothing(hub: Hub) -> None:
+    heard: list[object] = []
+    remove = hub.add_list_listener(heard.append)
+    remove()
+    await hub.get_list()
+    assert heard == []
+
+
+async def test_a_listener_that_raises_does_not_break_the_read(hub: Hub) -> None:
+    def broken(items: object) -> None:
+        raise RuntimeError("boom")
+
+    hub.add_list_listener(broken)
+    assert {i.id for i in await hub.get_list()} == {2001, 2002}
+
+
+async def test_receipts_are_not_a_list_read(hub: Hub) -> None:
+    heard: list[object] = []
+    hub.add_list_listener(heard.append)
+    await hub.list_receipts()
+    assert heard == []

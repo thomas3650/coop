@@ -1,8 +1,10 @@
-"""The Coop integration: the shared shopping list and the receipts, for agents, over MCP."""
+"""The Coop integration: the shared shopping list in Home Assistant, and the list and the receipts
+for agents, over MCP."""
 
 from __future__ import annotations
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -17,12 +19,15 @@ from .const import (
     DOMAIN,
 )
 from .coop_client import Tokens
+from .coordinator import CoopCoordinator, CoopRuntime, read_interval
 from .hub import Hub
 from .mcp import CoopMcpView
 
 CONFIG_SCHEMA = cv.empty_config_schema(DOMAIN)
 
-type CoopConfigEntry = ConfigEntry[Hub]
+type CoopConfigEntry = ConfigEntry[CoopRuntime]
+
+PLATFORMS = [Platform.BUTTON, Platform.TODO]
 
 
 def tokens_data(tokens: Tokens) -> dict[str, str | float]:
@@ -42,7 +47,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: CoopConfigEntry) -> bool:
-    """Make the hub. Nothing is sent to Coop here: the first agent's call does that."""
+    """Make the hub and the coordinator, and read the list once for the entities.
+
+    A failed first read leaves the entry loaded and the entities unavailable until the next read;
+    raising here instead would have Home Assistant retry the setup on its own.
+    """
 
     async def store_tokens(tokens: Tokens) -> None:
         hass.config_entries.async_update_entry(entry, data={**entry.data, **tokens_data(tokens)})
@@ -51,7 +60,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: CoopConfigEntry) -> bool
         entry.async_start_reauth(hass)
 
     data = entry.data
-    entry.runtime_data = Hub(
+    hub = Hub(
         async_get_clientsession(hass),
         const.CONFIG_URL,
         Tokens(
@@ -63,9 +72,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: CoopConfigEntry) -> bool
         store_tokens=store_tokens,
         on_login_needed=login_needed,
     )
+    coordinator = CoopCoordinator(hass, entry, hub)
+    entry.runtime_data = CoopRuntime(hub, coordinator)
+    await coordinator.async_refresh()
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(entry.add_update_listener(_options_changed))
     return True
+
+
+async def _options_changed(hass: HomeAssistant, entry: CoopConfigEntry) -> None:
+    """A new read interval takes effect without a reload, so it costs no read."""
+    entry.runtime_data.coordinator.update_interval = read_interval(entry.options)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: CoopConfigEntry) -> bool:
-    """Drop the hub; the endpoint answers 404 until an entry is loaded again."""
-    return True
+    """Drop the hub and the entities; the endpoint answers 404 until an entry is loaded again."""
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        entry.runtime_data.coordinator.async_stop()
+    return unloaded

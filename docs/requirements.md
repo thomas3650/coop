@@ -25,6 +25,7 @@ restated here.
 - <a id="r-list-5"></a>**R-LIST-5** As a family member at home, unticking an item in Indkøbte varer [puts it back](domain-language.md#dl-put-back) on the list, so a tick by mistake costs nothing.
 - <a id="r-list-6"></a>**R-LIST-6** As the owner, Home Assistant never deletes an item — not even one added by mistake — and never clears Indkøbte varer; marking as shopped is the only way an item leaves the list from Home Assistant, so nothing the family wrote is lost from the dashboard.
 - <a id="r-list-7"></a>**R-LIST-7** As a family member at home, the list is re-read once an hour and when I press the refresh button on the dashboard, so what I see is recent without anyone opening the app.
+- <a id="r-list-8"></a>**R-LIST-8** As a family member at home, I add an item or tick one by voice through Assist, and a voice request to remove an item changes nothing on the list, so the list can be kept hands-free without anything the family wrote being lost.
 
 ## Setup
 

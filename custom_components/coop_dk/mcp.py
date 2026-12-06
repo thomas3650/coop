@@ -19,6 +19,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
 from .const import DOMAIN, MCP_PATH, OPT_MCP_TOKEN_DIGEST
+from .coordinator import CoopRuntime
 from .hub import Hub
 from .tools import TOOLS, UnknownTool, call_tool
 
@@ -42,9 +43,9 @@ def _current(hass: HomeAssistant) -> tuple[Hub, str] | None:
     """The loaded entry's hub and token digest, if the endpoint is on."""
     for entry in hass.config_entries.async_loaded_entries(DOMAIN):
         digest = entry.options.get(OPT_MCP_TOKEN_DIGEST)
-        hub = getattr(entry, "runtime_data", None)
-        if isinstance(digest, str) and digest and isinstance(hub, Hub):
-            return hub, digest
+        runtime = getattr(entry, "runtime_data", None)
+        if isinstance(digest, str) and digest and isinstance(runtime, CoopRuntime):
+            return runtime.hub, digest
     return None
 
 

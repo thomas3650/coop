@@ -1,13 +1,14 @@
 """The hub: the one Coop session, every call to Coop one at a time, and the parsed-receipt cache.
 
-Nothing here calls Coop on its own: a call starts only when an operation is asked for. The remote
-configuration is fetched by the first operation, not at setup, so loading the integration sends
-nothing. The shared list is never cached; every read calls Coop.
+Nothing here calls Coop on its own: a call starts only when an operation is asked for, by an MCP
+tool, an entity or the coordinator. The remote configuration is fetched by the first operation. The
+shared list is never cached; every read calls Coop, and is told to the list listeners.
 """
 
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
@@ -29,6 +30,10 @@ from .coop_client import (
 )
 
 RECEIPT_CACHE_SIZE = 100
+
+_LOGGER = logging.getLogger(__name__)
+
+type ListListener = Callable[[list[Item]], None]
 
 
 class HubError(Exception):
@@ -79,6 +84,7 @@ class Hub:
         self._last_items: list[Item] | None = None
         self._summaries: dict[str, ReceiptSummary] = {}
         self._receipts: OrderedDict[str, ParsedReceipt] = OrderedDict()
+        self._list_listeners: list[ListListener] = []
 
     def __repr__(self) -> str:
         return f"Hub(list_id={self._list_id!r}, login_needed={self._login_needed!r})"
@@ -86,6 +92,11 @@ class Hub:
     @property
     def login_needed(self) -> bool:
         return self._login_needed
+
+    def add_list_listener(self, listener: ListListener) -> Callable[[], None]:
+        """Tell `listener` the items each time the list is read; returns the call that stops it."""
+        self._list_listeners.append(listener)
+        return lambda: self._list_listeners.remove(listener)
 
     async def _connect(self) -> _Clients:
         """The clients, fetching the remote configuration the first time. Called with the lock."""
@@ -114,6 +125,12 @@ class Hub:
     async def _read(self, clients: _Clients) -> list[Item]:
         items = await clients.shopping.get_items(self._list_id)
         self._last_items = items
+        for listener in list(self._list_listeners):
+            try:
+                listener(items)
+            except Exception:
+                # A listener's fault must not fail the operation that read the list.
+                _LOGGER.exception("A list listener failed")
         return items
 
     # The shared list.

@@ -17,5 +17,10 @@ CONF_LIST_ID = "list_id"
 
 # The config entry's options: the SHA-256 hex digest of the MCP token, when one exists.
 OPT_MCP_TOKEN_DIGEST = "mcp_token_sha256"  # noqa: S105 - a key name
+# Minutes between the coordinator's reads of the list.
+OPT_READ_INTERVAL = "read_interval_minutes"
+DEFAULT_READ_INTERVAL = 60
+MIN_READ_INTERVAL = 15
+MAX_READ_INTERVAL = 1440
 
 MCP_PATH = "/api/coop_dk/mcp"

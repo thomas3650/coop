@@ -1,5 +1,6 @@
 """The MCP endpoint, through Home Assistant's HTTP server, against the fake Coop."""
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -11,7 +12,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from aiohttp import ClientResponse
 from aiohttp.test_utils import TestClient
-from coop_helpers import logged_in
+from coop_helpers import InFlight, logged_in
 from fake_coop import LIST_PATH, FakeCoop
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.core import HomeAssistant
@@ -470,8 +471,8 @@ async def test_a_refused_refresh_asks_for_login_and_stops_calls(
     hass_client_no_auth: ClientFactory,
 ) -> None:
     entry = make_entry(fake, token, expires_in=-1)
-    await load(hass, entry)
     fake.refresh_error = "invalid_grant"
+    await load(hass, entry)  # the setup's read is refused, and asks for a new login
     mcp = Mcp(await hass_client_no_auth(), token)
 
     result = await mcp.call("get_shared_list")
@@ -494,11 +495,50 @@ async def test_new_tokens_reach_the_entry(
     hass_client_no_auth: ClientFactory,
 ) -> None:
     entry = make_entry(fake, token, expires_in=-1)
-    await load(hass, entry)
     old_refresh = entry.data[CONF_REFRESH_TOKEN]
+    await load(hass, entry)  # the setup's read refreshes the expired access token
     mcp = Mcp(await hass_client_no_auth(), token)
     assert (await mcp.call("get_shared_list"))["isError"] is False
     assert entry.data[CONF_REFRESH_TOKEN] != old_refresh
     assert fake.refresh_token_used(old_refresh)
     assert not fake.refresh_token_used(entry.data[CONF_REFRESH_TOKEN])
     assert entry.options[OPT_MCP_TOKEN_DIGEST] == hashlib.sha256(token.encode()).hexdigest()
+
+
+# The MCP tools and the to-do entity together.
+
+
+def open_items(hass: HomeAssistant) -> str:
+    state = hass.states.get("todo.coop_shared_list")
+    assert state is not None
+    return str(state.state)
+
+
+async def test_an_mcp_change_shows_on_the_to_do_entity_at_once(
+    hass: HomeAssistant, entry: MockConfigEntry, mcp: Mcp, fake: FakeCoop
+) -> None:
+    assert open_items(hass) == "1"
+    assert (await mcp.call("add_item", {"names": ["Testost"]}))["isError"] is False
+    await hass.async_block_till_done()
+    assert open_items(hass) == "2"
+    assert (await mcp.call("mark_as_shopped", {"item_id": 2001}))["isError"] is False
+    await hass.async_block_till_done()
+    assert open_items(hass) == "1"
+    # The tools' own reads, after each write; the entity costs none.
+    assert len(fake.sent("GET", f"{LIST_PATH}/1001/items")) == 2
+
+
+async def test_the_coordinator_and_the_tools_call_coop_one_at_a_time(
+    hass: HomeAssistant, entry: MockConfigEntry, mcp: Mcp, fake: FakeCoop, in_flight: InFlight
+) -> None:
+    in_flight.delay = 0.02
+    coordinator = entry.runtime_data.coordinator
+    results = await asyncio.gather(
+        coordinator.async_refresh(),
+        mcp.call("get_shared_list"),
+        Mcp(mcp.client, mcp.token).call("add_item", {"names": ["Testost"]}),
+    )
+    assert results[1]["isError"] is False
+    assert results[2]["isError"] is False
+    assert in_flight.most == 1
+    assert len(fake.requests) >= 4

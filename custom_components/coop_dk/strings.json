@@ -53,17 +53,54 @@
   "options": {
     "step": {
       "init": {
-        "title": "MCP token",
-        "description": "Agents connect to the Coop MCP server with an MCP token. Without one, the MCP server is off.",
+        "title": "Coop options",
+        "description": "The MCP token lets agents connect to the Coop MCP server; without one, the MCP server is off. The read interval sets how often Home Assistant reads the shared list.",
         "menu_options": {
           "create_token": "Create MCP token",
-          "remove_token": "Remove MCP token"
+          "remove_token": "Remove MCP token",
+          "read_interval": "Read interval"
         }
       },
       "create_token": {
         "title": "New MCP token",
         "description": "Copy this token now; it is shown only once:\n\n`{token}`\n\nSubmit to turn it on. It replaces any token made before, which stops working. An agent sends it in the header `Authorization: Bearer`, followed by a space and the token."
+      },
+      "read_interval": {
+        "title": "Read interval",
+        "description": "How often Home Assistant reads the shared list from Coop, in minutes. Each read is one call on your Coop login; the refresh button reads it at once.",
+        "data": {
+          "read_interval_minutes": "Minutes between reads"
+        }
       }
+    }
+  },
+  "entity": {
+    "todo": {
+      "shared_list": {
+        "name": "Shared list"
+      }
+    },
+    "button": {
+      "refresh_list": {
+        "name": "Refresh list"
+      }
+    }
+  },
+  "exceptions": {
+    "rename_refused": {
+      "message": "A Coop item cannot be renamed from Home Assistant. Nothing was changed."
+    },
+    "description_refused": {
+      "message": "A Coop item's description cannot be changed from Home Assistant. Nothing was changed."
+    },
+    "delete_refused": {
+      "message": "Home Assistant never deletes an item from the Coop list. Tick it instead: it moves to Indkøbte varer. Nothing was changed."
+    },
+    "item_not_found": {
+      "message": "The item is no longer on the Coop list. Nothing was changed."
+    },
+    "coop_failed": {
+      "message": "Coop could not be reached, or gave an answer Home Assistant did not understand. Try again later."
     }
   }
 }

@@ -6,6 +6,18 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-06
+
+### Added
+
+- The shared list in Home Assistant, as a to-do entity: it shows in the To-do lists dashboard and
+  Home Assistant's own To-do list card. Add an item, tick it to mark it as shopped, untick it to
+  put it back. Renaming and deleting are refused; nothing is ever deleted from the Coop list.
+- A refresh button that reads the list at once.
+- A read interval option: Home Assistant reads the list once an hour by default, 15 minutes at the
+  least. Changes made through the MCP tools show on the dashboard with no extra call to Coop.
+- Adding and ticking by voice through Assist; a voice request to remove an item is refused.
+
 ## [0.1.0] - 2026-12-05
 
 ### Added
