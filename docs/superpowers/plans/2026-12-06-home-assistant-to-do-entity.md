@@ -162,12 +162,12 @@ Approving this plan approves these.
 
 ### Task 8: The dev Home Assistant check (needs the owner's yes)
 
-- [ ] **Step 1:** Ask the owner, fresh: stop the integration on the real Home Assistant; then yes to a dev Home
+- [x] **Step 1:** Ask the owner, fresh: stop the integration on the real Home Assistant; then yes to a dev Home
   Assistant run against the real Coop.
-- [ ] **Step 2:** In the dev Home Assistant, through Chrome: the To-do lists dashboard shows the list; add the
+- [x] **Step 2:** In the dev Home Assistant, through Chrome: the To-do lists dashboard shows the list; add the
   To-do list card; add one test item, tick it, untick it, press refresh. The owner checks each step in the Coop
   app, then deletes the test item there.
-- [ ] **Step 3:** Record what was seen in `docs/notes.md`, without any item from the family's list. Stop the dev
+- [x] **Step 3:** Record what was seen in `docs/notes.md`, without any item from the family's list. Stop the dev
   Home Assistant.
 
 ### Task 9: Review and release
