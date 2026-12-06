@@ -1,0 +1,11 @@
+get_receipts:
+  fields:
+    since:
+      required: false
+      example: "2026-11-01"
+      selector:
+        date:
+    receipt_id:
+      required: false
+      selector:
+        text:

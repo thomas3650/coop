@@ -1,5 +1,5 @@
 """Setup: the paste-back login, the choice of list, re-authentication, and the options: the MCP
-token and the read interval.
+token, the read interval and the receipt interval.
 
 The owner logs in in a browser. The browser stops at addresses only the app can open; the owner
 pastes each one here and gets the next address to open, until the last one carries the code.
@@ -37,11 +37,15 @@ from .const import (
     CONF_INSTALLATION_ID,
     CONF_LIST_ID,
     DEFAULT_READ_INTERVAL,
+    DEFAULT_RECEIPT_INTERVAL,
     DOMAIN,
     MAX_READ_INTERVAL,
+    MAX_RECEIPT_INTERVAL,
     MIN_READ_INTERVAL,
+    MIN_RECEIPT_INTERVAL,
     OPT_MCP_TOKEN_DIGEST,
     OPT_READ_INTERVAL,
+    OPT_RECEIPT_INTERVAL,
 )
 from .coop_client import (
     BadRedirectAddress,
@@ -253,14 +257,15 @@ class CoopConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class CoopOptionsFlow(OptionsFlow):
-    """Create, replace or remove the MCP token; set the read interval."""
+    """Create, replace or remove the MCP token; set the read interval and the receipt interval."""
 
     def __init__(self) -> None:
         self._token = ""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return self.async_show_menu(
-            step_id="init", menu_options=["create_token", "remove_token", "read_interval"]
+            step_id="init",
+            menu_options=["create_token", "remove_token", "read_interval", "receipt_interval"],
         )
 
     async def async_step_create_token(
@@ -311,6 +316,35 @@ class CoopOptionsFlow(OptionsFlow):
                             step=1,
                             mode=NumberSelectorMode.BOX,
                             unit_of_measurement="min",
+                        )
+                    )
+                }
+            ),
+        )
+
+    async def async_step_receipt_interval(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Hours between the reads of the last receipt; it takes effect without a reload."""
+        if user_input is not None:
+            return self.async_create_entry(
+                data={
+                    **self.config_entry.options,
+                    OPT_RECEIPT_INTERVAL: int(user_input[OPT_RECEIPT_INTERVAL]),
+                }
+            )
+        current = self.config_entry.options.get(OPT_RECEIPT_INTERVAL, DEFAULT_RECEIPT_INTERVAL)
+        return self.async_show_form(
+            step_id="receipt_interval",
+            data_schema=probatio.Schema(
+                {
+                    probatio.Required(OPT_RECEIPT_INTERVAL, default=current): NumberSelector(
+                        NumberSelectorConfig(
+                            min=MIN_RECEIPT_INTERVAL,
+                            max=MAX_RECEIPT_INTERVAL,
+                            step=1,
+                            mode=NumberSelectorMode.BOX,
+                            unit_of_measurement="h",
                         )
                     )
                 }

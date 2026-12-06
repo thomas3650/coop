@@ -54,11 +54,12 @@
     "step": {
       "init": {
         "title": "Coop-indstillinger",
-        "description": "MCP-tokenet lader agenter forbinde til Coops MCP-server; uden et token er MCP-serveren slået fra. Læseintervallet bestemmer, hvor ofte Home Assistant læser den fælles liste.",
+        "description": "MCP-tokenet lader agenter forbinde til Coops MCP-server; uden et token er MCP-serveren slået fra. Læseintervallet bestemmer, hvor ofte Home Assistant læser den fælles liste, kvitteringsintervallet hvor ofte den læser den seneste kvittering.",
         "menu_options": {
           "create_token": "Opret MCP-token",
           "remove_token": "Fjern MCP-token",
-          "read_interval": "Læseinterval"
+          "read_interval": "Læseinterval",
+          "receipt_interval": "Kvitteringsinterval"
         }
       },
       "create_token": {
@@ -70,6 +71,13 @@
         "description": "Hvor ofte Home Assistant læser den fælles liste fra Coop, i minutter. Hver læsning er ét kald på dit Coop-login; opdateringsknappen læser den med det samme.",
         "data": {
           "read_interval_minutes": "Minutter mellem læsninger"
+        }
+      },
+      "receipt_interval": {
+        "title": "Kvitteringsinterval",
+        "description": "Hvor ofte Home Assistant læser den seneste kvittering fra Coop, i timer. Hver læsning er ét kald på dit Coop-login, og ét mere når der er en ny kvittering; opdateringsknappen læser den med det samme.",
+        "data": {
+          "receipt_interval_hours": "Timer mellem læsninger"
         }
       }
     }
@@ -83,6 +91,11 @@
     "button": {
       "refresh_list": {
         "name": "Opdatér liste"
+      }
+    },
+    "sensor": {
+      "last_receipt": {
+        "name": "Seneste kvittering"
       }
     }
   },
@@ -101,6 +114,31 @@
     },
     "coop_failed": {
       "message": "Coop kunne ikke nås, eller svarede noget, Home Assistant ikke forstod. Prøv igen senere."
+    },
+    "invalid_input": {
+      "message": "Ugyldigt input: {reason}."
+    },
+    "receipt_not_found": {
+      "message": "Ingen kvittering med det id blev fundet blandt de kvitteringer, der er læst fra Coop."
+    },
+    "not_loaded": {
+      "message": "Coop er ikke sat op i Home Assistant, eller ikke indlæst."
+    }
+  },
+  "services": {
+    "get_receipts": {
+      "name": "Hent kvitteringer",
+      "description": "Læser dine Coop-kvitteringer: de seneste 25, når intet er angivet, alle kvitteringer siden en dato, eller én kvittering med dens linjer. Angiv en dato eller et kvitterings-id, ikke begge.",
+      "fields": {
+        "since": {
+          "name": "Siden",
+          "description": "Alle kvitteringer købt på eller efter denne dag, læst tilbage 25 ad gangen med 2 sekunders mellemrum, højst 250; svaret siger, om læsningen nåede dagen."
+        },
+        "receipt_id": {
+          "name": "Kvitterings-id",
+          "description": "Én kvitterings id fra listen, besvaret med dens linjer, eller som utolket uden linjer, når tallene ikke stemmer."
+        }
+      }
     }
   }
 }

@@ -9,9 +9,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from asyncio import sleep
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
+from datetime import datetime
+from time import monotonic
 
 import aiohttp
 
@@ -28,6 +31,7 @@ from .coop_client import (
     fetch_remote_configuration,
     parse_receipt,
 )
+from .coop_client.receipts import PAGE_PAUSE, ReceiptsSince
 
 RECEIPT_CACHE_SIZE = 100
 
@@ -84,6 +88,9 @@ class Hub:
         self._last_items: list[Item] | None = None
         self._summaries: dict[str, ReceiptSummary] = {}
         self._receipts: OrderedDict[str, ParsedReceipt] = OrderedDict()
+        self._last_unparsed: UnparsedReceipt | None = None
+        # When the last walk ended, on the monotonic clock; None before the first walk.
+        self._walk_ended: float | None = None
         self._list_listeners: list[ListListener] = []
 
     def __repr__(self) -> str:
@@ -176,39 +183,87 @@ class Hub:
 
     # The receipts.
 
+    def _keep_summaries(self, summaries: Sequence[ReceiptSummary]) -> None:
+        # Kept, never replaced: an id a walk found stays known after a later read of the first page.
+        self._summaries.update((s.receipt_id, s) for s in summaries)
+
     async def _list_receipts(self, clients: _Clients) -> list[ReceiptSummary]:
         summaries = await clients.receipts.list_receipts()
-        self._summaries = {s.receipt_id: s for s in summaries}
+        self._keep_summaries(summaries)
         return summaries
 
     async def list_receipts(self) -> list[ReceiptSummary]:
         """The latest 25 receipts, read from Coop."""
         return await self._run(self._list_receipts)
 
+    async def list_receipts_since(self, since: datetime) -> ReceiptsSince:
+        """The receipts bought at or after `since`, newest first, walking back through the list
+        page by page with the lock held for the whole walk; no receipt's own page is read. Its
+        pages are `PAGE_PAUSE` apart, and its first page is at least that long after the last
+        page of the walk before it, even one that failed."""
+
+        async def operation(clients: _Clients) -> ReceiptsSince:
+            # A walk that follows another waits out the rest of the pause first, so walks asked
+            # for back to back read no faster than one long walk would.
+            if self._walk_ended is not None:
+                wait = PAGE_PAUSE - (monotonic() - self._walk_ended)
+                if wait > 0:
+                    await sleep(wait)
+            try:
+                found = await clients.receipts.list_receipts_since(since, pause=PAGE_PAUSE)
+            finally:
+                self._walk_ended = monotonic()
+            self._keep_summaries(found.receipts)
+            return found
+
+        return await self._run(operation)
+
+    async def _receipt(self, clients: _Clients, receipt_id: str) -> ParsedReceipt | UnparsedReceipt:
+        """One receipt, from the cache or read and parsed. Called with the lock held, so parallel
+        asks for one receipt fetch it once."""
+        cached = self._receipts.get(receipt_id)
+        if cached is not None:
+            self._receipts.move_to_end(receipt_id)
+            return cached
+        summary = self._summaries.get(receipt_id)
+        if summary is None:
+            await self._list_receipts(clients)
+            summary = self._summaries.get(receipt_id)
+        if summary is None:
+            raise Refused(f"No receipt with id {receipt_id} is among the latest receipts.")
+        result = parse_receipt(await clients.receipts.get_receipt_page(receipt_id), summary)
+        if isinstance(result, ParsedReceipt):
+            # An unparsed receipt is not kept, so a later parser can try it again.
+            self._receipts[receipt_id] = result
+            while len(self._receipts) > RECEIPT_CACHE_SIZE:
+                self._receipts.popitem(last=False)
+        return result
+
     async def get_receipt(self, receipt_id: str) -> ParsedReceipt | UnparsedReceipt:
         """One receipt: from the cache if it was parsed before, else read and parsed.
 
-        Its summary comes from the last receipt list; an id not there reads the list once more.
+        Its summary comes from the receipts read so far; an id not among them reads the list once
+        more.
+        """
+        return await self._run(lambda clients: self._receipt(clients, receipt_id))
+
+    async def last_receipt(self) -> ParsedReceipt | UnparsedReceipt | None:
+        """The newest receipt, after one read of the first list page; None when there is none.
+
+        Its own page is read only when this hub has not read it before: a parsed receipt comes
+        from the cache, and the last unparsed one is remembered here, so a read on a schedule does
+        not fetch it again. Both live in memory, so a new hub reads it once more.
         """
 
-        async def operation(clients: _Clients) -> ParsedReceipt | UnparsedReceipt:
-            # Checked with the lock held, so parallel asks for one receipt fetch it once.
-            cached = self._receipts.get(receipt_id)
-            if cached is not None:
-                self._receipts.move_to_end(receipt_id)
-                return cached
-            summary = self._summaries.get(receipt_id)
-            if summary is None:
-                await self._list_receipts(clients)
-                summary = self._summaries.get(receipt_id)
-            if summary is None:
-                raise Refused(f"No receipt with id {receipt_id} is among the latest receipts.")
-            result = parse_receipt(await clients.receipts.get_receipt_page(receipt_id), summary)
-            if isinstance(result, ParsedReceipt):
-                # An unparsed receipt is not kept, so a later parser can try it again.
-                self._receipts[receipt_id] = result
-                while len(self._receipts) > RECEIPT_CACHE_SIZE:
-                    self._receipts.popitem(last=False)
+        async def operation(clients: _Clients) -> ParsedReceipt | UnparsedReceipt | None:
+            summaries = await self._list_receipts(clients)
+            if not summaries:
+                return None
+            newest = summaries[0].receipt_id
+            if self._last_unparsed is not None and self._last_unparsed.receipt_id == newest:
+                return self._last_unparsed
+            result = await self._receipt(clients, newest)
+            self._last_unparsed = result if isinstance(result, UnparsedReceipt) else None
             return result
 
         return await self._run(operation)

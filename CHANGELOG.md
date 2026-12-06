@@ -6,6 +6,22 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-06
+
+### Added
+
+- A Last receipt sensor on the Coop device: the purchase time, with the store, the total and what
+  was bought as attributes. Home Assistant's history keeps every attribute except the lines. It is
+  read every 3 hours by default and on the refresh button.
+- A receipt interval option: 3 hours by default, from 1 to 24.
+- A Get receipts action: the latest 25 receipts, every receipt since a date, or one receipt with its
+  lines, for scripts and Assist. Nothing is read until it is called.
+- The MCP `list_receipts` tool takes `since`, a date, and answers every receipt since that day.
+
+### Changed
+
+- The refresh button reads the last receipt as well as the list.
+
 ## [0.2.0] - 2026-12-06
 
 ### Added
