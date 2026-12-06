@@ -74,12 +74,12 @@ Approving this plan approves these.
 
 **Files:** `custom_components/coop_dk/hub.py`, `tests/test_hub.py`.
 
-- [ ] **Step 1:** Write the failing tests: a listener added to the hub gets the items after `get_list`, after
+- [x] **Step 1:** Write the failing tests: a listener added to the hub gets the items after `get_list`, after
   `add_items`, after `mark_as_shopped` and after `put_back`; a removed listener gets nothing; a listener that raises
   does not break the operation; no read, no notice.
-- [ ] **Step 2:** Run `uv run pytest tests/test_hub.py`. Expected: FAIL.
-- [ ] **Step 3:** Implement: `add_list_listener(callback) -> remove`, called from the hub's one read.
-- [ ] **Step 4:** Run, then `./scripts/check`. Expected: PASS. Commit, push.
+- [x] **Step 2:** Run `uv run pytest tests/test_hub.py`. Expected: FAIL.
+- [x] **Step 3:** Implement: `add_list_listener(callback) -> remove`, called from the hub's one read.
+- [x] **Step 4:** Run, then `./scripts/check`. Expected: PASS. Commit, push.
 
 ### Task 2: The coordinator and the interval option
 
