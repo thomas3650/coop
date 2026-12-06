@@ -78,6 +78,30 @@ Add the **Coop Refresh list** button next to it: the card has no refresh of its 
 Assistant's reads of the list, 60 by default, from 15 to 1440. Each read is one call on the owner's
 Coop login. The change costs no read of its own; it applies from the next read.
 
+### An agent in the house
+
+An [agent](docs/domain-language.md#dl-agent) running in Home Assistant, such as an AI conversation
+agent or an agent App, reaches the list in one of two ways, or both:
+
+| | Through Assist: the to-do entity | Through the Coop MCP server |
+| --- | --- | --- |
+| Needs | *Coop Shared list* exposed to Assist (*Settings → Voice assistants → Expose*), and a conversation agent allowed to control Home Assistant | The [MCP token](#create-the-mcp-token), and the agent connected ([below](#connect-an-agent)) |
+| Reads | The list as Home Assistant last read it: up to one [read interval](#the-read-interval) old, unless the *Coop Refresh list* button is pressed first | Fresh from Coop on every call |
+| Changes | Add an item; mark one as done (shopped). A request to remove one is refused | Everything in [the tools](#the-tools): add many at once, mark as shopped, put back |
+| Receipts | No | Yes |
+
+How an agent uses the list, either way:
+
+- **Taking an item off the list is marking it as shopped.** Nothing can be deleted or renamed;
+  asking only returns a refusal. A shopped item can be put back (MCP only).
+- **Add everything in one call:** `add_item` takes all the names at once. Names are free text, as
+  the family writes them (usually Danish); the quantity is always 1.
+- **Item ids come from the list:** read it first, then mark as shopped or put back by id.
+- **Do not poll.** Read the list when someone asks; every MCP call is a call on the owner's Coop
+  login.
+- **"The Coop login has expired"** means the owner must re-authenticate in Home Assistant. Tell the
+  owner, and do not retry.
+
 ### Create the MCP token
 
 The MCP server is off until an [MCP token](docs/domain-language.md#dl-mcp-token) exists.
@@ -93,7 +117,7 @@ The MCP server is off until an [MCP token](docs/domain-language.md#dl-mcp-token)
 
 | | |
 | --- | --- |
-| Address | `https://<your Home Assistant>/api/coop_dk/mcp` (or `http://` on the home network) |
+| Address | `https://<your Home Assistant>/api/coop_dk/mcp` (or `http://` on the home network; an App on the same Home Assistant usually reaches it at `http://homeassistant:8123/api/coop_dk/mcp`) |
 | Transport | MCP Streamable HTTP |
 | Header | `Authorization: Bearer <token>` |
 
