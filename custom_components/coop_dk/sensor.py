@@ -1,8 +1,8 @@
 """The Last receipt sensor: the owner's newest receipt, for dashboards and scripts.
 
 Its state is the purchase time. Its attributes are the store, the total and, for a parsed receipt,
-the lines; an unparsed receipt has no lines. The lines are left out of the recorder, so the history
-keeps the time, the store and the total only.
+the lines; an unparsed receipt has no lines. The lines are left out of the recorder; the history
+keeps the state and every other attribute.
 """
 
 from __future__ import annotations

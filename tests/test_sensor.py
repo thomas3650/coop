@@ -239,3 +239,13 @@ async def test_a_refused_login_starts_one_reauthentication(
     sent = len(fake.requests)
     await later(hass, 3.1)
     assert len(fake.requests) == sent
+
+
+async def test_unloading_stops_the_receipt_reads(
+    hass: HomeAssistant, ha_http: Any, fake: FakeCoop
+) -> None:
+    entry = await set_up(hass, fake)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await later(hass, 3.1)
+    assert receipt_reads(fake) == 1

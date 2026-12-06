@@ -26,8 +26,8 @@ async def async_setup_entry(
 
 
 class CoopRefreshList(CoopEntity[CoopCoordinator], ButtonEntity):
-    """Read the shared list and the last receipt now. Its name and entity id stay "Refresh list",
-    which dashboards already use."""
+    """Read the shared list and the last receipt now. It is named "Refresh list", and dashboards
+    use its entity id."""
 
     def __init__(
         self, coordinator: CoopCoordinator, receipt_coordinator: CoopReceiptCoordinator

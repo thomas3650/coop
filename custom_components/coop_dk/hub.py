@@ -235,8 +235,9 @@ class Hub:
     async def last_receipt(self) -> ParsedReceipt | UnparsedReceipt | None:
         """The newest receipt, after one read of the first list page; None when there is none.
 
-        Its own page is read only when it is new: a parsed receipt comes from the cache, and the
-        last unparsed one is remembered here, so a read on a schedule does not fetch it again.
+        Its own page is read only when this hub has not read it before: a parsed receipt comes
+        from the cache, and the last unparsed one is remembered here, so a read on a schedule does
+        not fetch it again. Both live in memory, so a new hub reads it once more.
         """
 
         async def operation(clients: _Clients) -> ParsedReceipt | UnparsedReceipt | None:
