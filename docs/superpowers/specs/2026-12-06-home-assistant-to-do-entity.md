@@ -1,6 +1,6 @@
 # The shared list in Home Assistant — design
 
-**Status:** draft; the owner's three calls answered 2026-12-06. **Builds on:** the
+**Status:** draft; the owner's three calls and the UI answered 2026-12-06. **Builds on:** the
 [Home Assistant and MCP server spec](2026-12-05-home-assistant-and-mcp-server.md#later-home-assistant-entities), whose
 hub, login and client this uses unchanged, and the [phase 1 spec](2026-10-20-coop-shopping-list-design.md#4-the-home-assistant-integration),
 whose entity design this carries forward. **Serves:** [R-LIST-1](../../requirements.md#r-list-1)–[R-LIST-7](../../requirements.md#r-list-7),
@@ -15,8 +15,10 @@ change it there (owner, 2026-12-06): see what is on it, add an item, and take an
 
 ## UI options
 
-Open: the owner picks the UI from these options first; what is missing is then added, or a requirement changed
-(owner, 2026-12-06). Every option below shows a Home Assistant **to-do list entity**, except the last.
+**Chosen: Home Assistant's own To-do list card** (owner, 2026-12-06). It needs nothing beyond this spec's entity,
+so no requirement changes. The options were laid out first, so that what a card is missing could be added or a
+requirement changed; the comparison stays below. Every option shows a Home Assistant **to-do list entity**, except
+the last.
 
 ### Home Assistant's own
 
