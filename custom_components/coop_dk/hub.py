@@ -1,8 +1,8 @@
 """The hub: the one Coop session, every call to Coop one at a time, and the parsed-receipt cache.
 
-Nothing here calls Coop on its own: a call starts only when an operation is asked for. The remote
-configuration is fetched by the first operation, not at setup, so loading the integration sends
-nothing. The shared list is never cached; every read calls Coop, and is told to the list listeners.
+Nothing here calls Coop on its own: a call starts only when an operation is asked for, by an MCP
+tool, an entity or the coordinator. The remote configuration is fetched by the first operation. The
+shared list is never cached; every read calls Coop, and is told to the list listeners.
 """
 
 from __future__ import annotations

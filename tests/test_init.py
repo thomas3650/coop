@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 from coop_helpers import logged_in
-from fake_coop import FakeCoop
+from fake_coop import LIST_PATH, FakeCoop
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
@@ -47,7 +47,7 @@ def state_of(entry: MockConfigEntry) -> ConfigEntryState:
     return state
 
 
-async def test_loading_an_entry_sends_nothing_to_coop(
+async def test_loading_an_entry_reads_the_list_once(
     hass: HomeAssistant, ha_http: Any, fake: FakeCoop
 ) -> None:
     held = logged_in(fake)
@@ -66,8 +66,12 @@ async def test_loading_an_entry_sends_nothing_to_coop(
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert state_of(entry) is ConfigEntryState.LOADED
-    assert isinstance(entry.runtime_data, Hub)
-    assert fake.requests == []
+    assert isinstance(entry.runtime_data.hub, Hub)
+    assert [(r.method, r.path) for r in fake.requests] == [
+        ("GET", "/appconfig/v1/AppConfiguration"),
+        ("GET", f"{LIST_PATH}/1001/items"),
+    ]
+    fake.requests.clear()
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)

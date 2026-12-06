@@ -1,4 +1,5 @@
-"""Setup: the paste-back login, the choice of list, re-authentication, and the MCP token.
+"""Setup: the paste-back login, the choice of list, re-authentication, and the options: the MCP
+token and the read interval.
 
 The owner logs in in a browser. The browser stops at addresses only the app can open; the owner
 pastes each one here and gets the next address to open, until the last one carries the code.
@@ -23,6 +24,9 @@ from homeassistant.config_entries import (
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -32,8 +36,12 @@ from . import const, tokens_data
 from .const import (
     CONF_INSTALLATION_ID,
     CONF_LIST_ID,
+    DEFAULT_READ_INTERVAL,
     DOMAIN,
+    MAX_READ_INTERVAL,
+    MIN_READ_INTERVAL,
     OPT_MCP_TOKEN_DIGEST,
+    OPT_READ_INTERVAL,
 )
 from .coop_client import (
     BadRedirectAddress,
@@ -245,13 +253,15 @@ class CoopConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class CoopOptionsFlow(OptionsFlow):
-    """Create, replace or remove the MCP token."""
+    """Create, replace or remove the MCP token; set the read interval."""
 
     def __init__(self) -> None:
         self._token = ""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return self.async_show_menu(step_id="init", menu_options=["create_token", "remove_token"])
+        return self.async_show_menu(
+            step_id="init", menu_options=["create_token", "remove_token", "read_interval"]
+        )
 
     async def async_step_create_token(
         self, user_input: dict[str, Any] | None = None
@@ -276,4 +286,33 @@ class CoopOptionsFlow(OptionsFlow):
         """Remove the token: the endpoint is off again."""
         return self.async_create_entry(
             data={k: v for k, v in self.config_entry.options.items() if k != OPT_MCP_TOKEN_DIGEST}
+        )
+
+    async def async_step_read_interval(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Minutes between the reads of the list; it takes effect without a reload."""
+        if user_input is not None:
+            return self.async_create_entry(
+                data={
+                    **self.config_entry.options,
+                    OPT_READ_INTERVAL: int(user_input[OPT_READ_INTERVAL]),
+                }
+            )
+        current = self.config_entry.options.get(OPT_READ_INTERVAL, DEFAULT_READ_INTERVAL)
+        return self.async_show_form(
+            step_id="read_interval",
+            data_schema=probatio.Schema(
+                {
+                    probatio.Required(OPT_READ_INTERVAL, default=current): NumberSelector(
+                        NumberSelectorConfig(
+                            min=MIN_READ_INTERVAL,
+                            max=MAX_READ_INTERVAL,
+                            step=1,
+                            mode=NumberSelectorMode.BOX,
+                            unit_of_measurement="min",
+                        )
+                    )
+                }
+            ),
         )

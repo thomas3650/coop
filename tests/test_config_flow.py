@@ -110,6 +110,9 @@ async def test_the_whole_setup_with_one_list(
     assert [(r.method, r.path) for r in fake.requests] == [
         ("POST", "/oauth2/token"),
         ("GET", LIST_PATH),
+        # The new entry loads, and reads the list once for the to-do entity.
+        ("GET", "/appconfig/v1/AppConfiguration"),
+        ("GET", f"{LIST_PATH}/1001/items"),
     ]
 
 

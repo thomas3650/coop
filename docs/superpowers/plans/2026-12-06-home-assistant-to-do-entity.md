@@ -86,29 +86,29 @@ Approving this plan approves these.
 **Files:** `coordinator.py`, `__init__.py`, `const.py`, `config_flow.py`, `strings.json`, `translations/*.json`,
 `tests/test_coordinator.py`, `tests/test_config_flow.py`, `tests/test_init.py`.
 
-- [ ] **Step 1:** Write the failing tests, against a fake hub:
+- [x] **Step 1:** Write the failing tests, against a fake hub:
   - the interval is the option's minutes, 60 with no option set;
   - an update returns the hub's items; `LoginNeeded` starts re-authentication; any other `HubError` or
     `CoopError` makes the update fail, and nothing is retried before the next interval;
   - an MCP read through the hub sets the coordinator's data and notifies listeners, with no extra hub call;
   - the options menu gains "Read interval": 15 to 1440 minutes, refused outside, saved, and the entry reloads;
   - setting up the entry against the fake Coop makes exactly one list read; unloading removes the listener.
-- [ ] **Step 2:** Run. Expected: FAIL.
-- [ ] **Step 3:** Implement. Forward the entry to the `todo` and `button` platforms; keep the coordinator on the
+- [x] **Step 2:** Run. Expected: FAIL.
+- [x] **Step 3:** Implement. Forward the entry to the `todo` and `button` platforms; keep the coordinator on the
   entry's runtime data beside the hub.
-- [ ] **Step 4:** Run, then `./scripts/check`. Expected: PASS. Commit, push.
+- [x] **Step 4:** Run, then `./scripts/check`. Expected: PASS. Commit, push.
 
 ### Task 3: The to-do entity, reading
 
 **Files:** `entity.py`, `todo.py`, `strings.json`, `translations/*.json`, `tests/test_todo.py`.
 
-- [ ] **Step 1:** Write the failing tests: one `todo` entity on the device "Coop"; open items `needs_action`,
+- [x] **Step 1:** Write the failing tests: one `todo` entity on the device "Coop"; open items `needs_action`,
   Indkøbte varer `completed`, in Coop's order; `Antal: N` for an amount above 1 (a whole float shown as a whole
   number), none for 1; supported features exactly create and update; unavailable after a failed update, available
   again after the next good one.
-- [ ] **Step 2:** Run. Expected: FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run, then `./scripts/check`. Expected: PASS. Commit, push.
+- [x] **Step 2:** Run. Expected: FAIL.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Run, then `./scripts/check`. Expected: PASS. Commit, push.
 
 ### Task 4: The to-do entity, writing
 

@@ -53,16 +53,31 @@
   "options": {
     "step": {
       "init": {
-        "title": "MCP token",
-        "description": "Agents connect to the Coop MCP server with an MCP token. Without one, the MCP server is off.",
+        "title": "Coop options",
+        "description": "The MCP token lets agents connect to the Coop MCP server; without one, the MCP server is off. The read interval sets how often Home Assistant reads the shared list.",
         "menu_options": {
           "create_token": "Create MCP token",
-          "remove_token": "Remove MCP token"
+          "remove_token": "Remove MCP token",
+          "read_interval": "Read interval"
         }
       },
       "create_token": {
         "title": "New MCP token",
         "description": "Copy this token now; it is shown only once:\n\n`{token}`\n\nSubmit to turn it on. It replaces any token made before, which stops working. An agent sends it in the header `Authorization: Bearer`, followed by a space and the token."
+      },
+      "read_interval": {
+        "title": "Read interval",
+        "description": "How often Home Assistant reads the shared list from Coop, in minutes. Each read is one call on your Coop login; the refresh button reads it at once.",
+        "data": {
+          "read_interval_minutes": "Minutes between reads"
+        }
+      }
+    }
+  },
+  "entity": {
+    "todo": {
+      "shared_list": {
+        "name": "Shared list"
       }
     }
   }

@@ -53,16 +53,31 @@
   "options": {
     "step": {
       "init": {
-        "title": "MCP-token",
-        "description": "Agenter forbinder til Coops MCP-server med et MCP-token. Uden et token er MCP-serveren slået fra.",
+        "title": "Coop-indstillinger",
+        "description": "MCP-tokenet lader agenter forbinde til Coops MCP-server; uden et token er MCP-serveren slået fra. Læseintervallet bestemmer, hvor ofte Home Assistant læser den fælles liste.",
         "menu_options": {
           "create_token": "Opret MCP-token",
-          "remove_token": "Fjern MCP-token"
+          "remove_token": "Fjern MCP-token",
+          "read_interval": "Læseinterval"
         }
       },
       "create_token": {
         "title": "Nyt MCP-token",
         "description": "Kopiér dette token nu; det vises kun én gang:\n\n`{token}`\n\nIndsend for at slå det til. Det erstatter et tidligere token, som holder op med at virke. En agent sender det i headeren `Authorization: Bearer`, efterfulgt af et mellemrum og tokenet."
+      },
+      "read_interval": {
+        "title": "Læseinterval",
+        "description": "Hvor ofte Home Assistant læser den fælles liste fra Coop, i minutter. Hver læsning er ét kald på dit Coop-login; opdateringsknappen læser den med det samme.",
+        "data": {
+          "read_interval_minutes": "Minutter mellem læsninger"
+        }
+      }
+    }
+  },
+  "entity": {
+    "todo": {
+      "shared_list": {
+        "name": "Fælles liste"
       }
     }
   }

@@ -470,8 +470,8 @@ async def test_a_refused_refresh_asks_for_login_and_stops_calls(
     hass_client_no_auth: ClientFactory,
 ) -> None:
     entry = make_entry(fake, token, expires_in=-1)
-    await load(hass, entry)
     fake.refresh_error = "invalid_grant"
+    await load(hass, entry)  # the setup's read is refused, and asks for a new login
     mcp = Mcp(await hass_client_no_auth(), token)
 
     result = await mcp.call("get_shared_list")
@@ -494,8 +494,8 @@ async def test_new_tokens_reach_the_entry(
     hass_client_no_auth: ClientFactory,
 ) -> None:
     entry = make_entry(fake, token, expires_in=-1)
-    await load(hass, entry)
     old_refresh = entry.data[CONF_REFRESH_TOKEN]
+    await load(hass, entry)  # the setup's read refreshes the expired access token
     mcp = Mcp(await hass_client_no_auth(), token)
     assert (await mcp.call("get_shared_list"))["isError"] is False
     assert entry.data[CONF_REFRESH_TOKEN] != old_refresh
