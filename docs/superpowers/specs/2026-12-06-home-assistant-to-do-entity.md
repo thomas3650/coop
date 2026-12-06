@@ -87,8 +87,8 @@ these additions:
 
 - The coordinator's reads go through the hub's lock, one call to Coop at a time, together with the MCP tools.
 - **A refused refresh** stops the coordinator and starts re-authentication; it never logs in on its own.
-- **A temporary failure** or rate limiting marks the entities unavailable and waits longer before each next try,
-  up to the hourly interval; it never retries in a loop.
+- **A temporary failure** or rate limiting marks the entities unavailable until the next read: the next hourly one,
+  or the refresh button. Nothing is retried sooner on its own.
 - At the default interval the entity adds 24 list reads a day, the same call the app makes when the list opens.
 
 ## Owner's calls
@@ -109,7 +109,7 @@ Answered by the owner, 2026-12-06: **1** removing is ticking, for this version; 
 
 ## Verification
 
-- Unit tests against the mock Coop: the item mapping, each refused action, the coordinator's interval, backoff and
+- Unit tests against the mock Coop: the item mapping, each refused action, the coordinator's interval, a failed read and
   re-authentication, and an MCP write updating the entity.
 - In the dev Home Assistant, on the owner's fresh yes and with the real Home Assistant's integration stopped: add,
   tick, untick and refresh through the card, seen in the Coop app.
