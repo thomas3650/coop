@@ -11,7 +11,7 @@ dev = [
     "mypy",
     "pytest",
     "pytest-asyncio",
-    "pytest-homeassistant-custom-component==0.13.373",
+    "pytest-homeassistant-custom-component==0.13.375",
     "actionlint-py",
     "zizmor",
     "coop-client",
