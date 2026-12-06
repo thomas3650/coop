@@ -147,7 +147,7 @@ Approving this plan approves these.
 ### Task 8: Seen working
 
 - [x] **Step 1:** The `full-reviewer` reads the whole branch; fix rounds until it says ready.
-- [ ] **Step 2:** On the owner's fresh yes, with the real Home Assistant's integration stopped: in the dev Home
+- [x] **Step 2:** On the owner's fresh yes, with the real Home Assistant's integration stopped: in the dev Home
   Assistant against the real Coop, call the action three ways from Developer tools, see the sensor on a dashboard,
   press the button.
 - [ ] **Step 3:** Mark the PR ready and tell the owner.
