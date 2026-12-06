@@ -172,6 +172,6 @@ Approving this plan approves these.
 
 ### Task 9: Review and release
 
-- [ ] **Step 1:** `full-reviewer` over the branch; fix rounds until it is ready.
-- [ ] **Step 2:** The bump step for `feat:` (version 0.2.0) with the changelog entry.
+- [x] **Step 1:** `full-reviewer` over the branch; fix rounds until it is ready.
+- [x] **Step 2:** The bump step for `feat:` (version 0.2.0) with the changelog entry.
 - [ ] **Step 3:** Update the PR description, mark it ready, tell the owner.
