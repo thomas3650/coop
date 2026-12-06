@@ -13,9 +13,12 @@ whose entity design this carries forward. **Serves:** [R-LIST-1](../../requireme
 Version 1 gives the shared list to agents only. The owner now wants the family to see the list in Home Assistant and
 change it there (owner, 2026-12-06): see what is on it, add an item, and take an item off.
 
-## The UI: Home Assistant's own
+## UI options
 
-No custom card is needed. Home Assistant has a **to-do list entity** type, and its own UI for it:
+Open: the owner picks the UI from these options first; what is missing is then added, or a requirement changed
+(owner, 2026-12-06). Every option below shows a Home Assistant **to-do list entity**, except the last.
+
+### Home Assistant's own
 
 | UI | What it gives |
 |---|---|
@@ -23,23 +26,22 @@ No custom card is needed. Home Assistant has a **to-do list entity** type, and i
 | The **To-do list card** on any dashboard | A text box to add an item, a tick box per item, the open items and the completed ones in two sections. Options: hide the completed section, hide the add box, sort alphabetically, and make a tap tick the item instead of opening the edit dialog. |
 | The mobile app | The same dashboards. |
 
-The card shows only what the entity supports: with no delete support, it offers no delete and no "clear completed
-items". **The built-in card is the recommended UI.**
+The built-in card shows only what the entity supports: an entity with no delete support gets no delete and no
+"clear completed items". It needs nothing beyond this spec's entity.
 
 ### Community cards
 
-Any card that works on a to-do entity can show the list. Four were read on 2026-12-06 (README and, where it
-mattered, source), against what this entity does: add, tick and untick; no delete, no rename, no description.
+Four were read on 2026-12-06: the README and, where it mattered, the source.
 
-| Card | Works on this entity? | Why |
+| Card | What it is | What it needs from the entity, beyond this spec |
 |---|---|---|
-| [Todo Swipe Card](https://github.com/nutteloost/todo-swipe-card) (HACS default, MIT) | **Yes**, for adding and ticking | Several to-do lists in one card, swiped between. Its clear-completed menu is hidden by default. Its edit dialog sends the name back on save, which this entity accepts while the name is unchanged (below); its delete button in that dialog is refused. |
-| [Todo List Card](https://github.com/agoberg85/home-assistant-todo-card) (custom repository, ISC) | Adding and ticking only | Its shopping mode keeps quantity, tags and subtasks as JSON in the item's description, which this entity refuses. Its per-item delete cannot be hidden. |
-| [Shopping List Card](https://github.com/eyalgal/ha-shopping-list-card) (MIT) | **No** | Product tiles to tap. Taking an item off **deletes** it, and quantity is written into the item's name, as `Milk (2)`; this entity refuses both. |
-| [Shopping List Manager Card](https://github.com/thekiwismarthome/shopping-list-manager-card) (MIT) | **No** | Needs its own integration and keeps its own list; it does not show a to-do entity. |
+| [Todo Swipe Card](https://github.com/nutteloost/todo-swipe-card) (HACS default, MIT, v3.6.0) | Several to-do lists in one card, swiped between; search, a `+` add button, show or hide completed, drag to reorder where supported. No quantities. | Nothing for adding and ticking. Its edit dialog sends the name back on save, accepted while unchanged (below). Its delete in that dialog, and its clear-completed menu (hidden by default), need delete. |
+| [Todo List Card](https://github.com/agoberg85/home-assistant-todo-card) (custom repository, ISC, v1.8.0) | A task card with a **shopping mode**: quantity and a link per item, tags, subtasks, search, quick-add. | Its shopping mode keeps quantity, tags and subtasks as JSON in the item's **description**: the entity would have to store a description, which Coop has no field for. Its per-item delete cannot be hidden: needs delete. |
+| [Shopping List Card](https://github.com/eyalgal/ha-shopping-list-card) (MIT, v3.3.0) | Tappable product tiles, or a catalogue with categories and search: tap to add, tap again to take off, with quantities and a 10-second undo. Shows open items only. | Taking an item off **deletes** it: needs delete, and changes [D1](../../decisions.md#d1-never-delete-items-or-clear-indkøbte-varer). Quantity is written into the item's **name**, as `Milk (2)`: needs rename, or the entity mapping Coop's quantity to and from the name. |
+| [Shopping List Manager Card](https://github.com/thekiwismarthome/shopping-list-manager-card) (MIT) | A full grocery manager: product catalogue, categories, loyalty cards, its own lists. | Does not show a to-do entity: it needs its own integration and keeps its own list. Out of reach without a second copy of the Coop list. |
 
-None of them checks whether the entity supports delete before offering it; the built-in card does. A community card
-is the owner's own install on the dashboard; this integration ships none and depends on none.
+None of the community cards checks whether the entity supports delete before offering it; the built-in card does. A
+community card is the owner's own install on the dashboard; this integration ships none and depends on none.
 
 ## The to-do entity
 
