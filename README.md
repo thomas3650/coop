@@ -1,25 +1,32 @@
 # coop
 
-A Home Assistant custom integration that gives agents the shared family shopping list from the
-Danish Coop app, and the owner's own Coop receipts, through an MCP server on the owner's Home
-Assistant. There is no public Coop API, so this repo also holds a Coop API client built on the
+A Home Assistant custom integration that shows the shared family shopping list from the Danish
+Coop app in Home Assistant, and gives agents that list and the owner's own Coop receipts through an
+MCP server on the owner's Home Assistant. There is no public Coop API, so this repo also holds a Coop API client built on the
 app's own API, as the app is seen to use it. For the owner's own Home Assistant, with the owner's
 own Coop login; not for other Coop members ([decisions](docs/decisions.md)).
 
 What it is for: [requirements](docs/requirements.md). Documentation map:
 [`docs/README.md`](docs/README.md). The rules every change follows: [`AGENTS.md`](AGENTS.md).
 
-## What version 1 does
+## What it does
 
+- **The shared list in Home Assistant:** a to-do entity, shown in the *To-do lists* dashboard and
+  in Home Assistant's own *To-do list* card. The family adds an item, ticks it
+  ([marks it as shopped](docs/domain-language.md#dl-mark-as-shopped)) and unticks it
+  ([puts it back](docs/domain-language.md#dl-put-back)), and a
+  [refresh button](docs/domain-language.md#dl-refresh-button) reads the list at once.
 - **An MCP server for agents**, served by Home Assistant itself: an agent reads the
   [shared list](docs/domain-language.md#dl-shared-list), adds items,
   [marks one as shopped](docs/domain-language.md#dl-mark-as-shopped) and
   [puts one back](docs/domain-language.md#dl-put-back), and reads the owner's latest 25
   [receipts](docs/domain-language.md#dl-receipt).
-- **No dashboard entities yet:** no to-do entity, no refresh button, no sensor.
-- **Never deletes:** no tool deletes or renames an item or clears Indkøbte varer
-  ([D1](docs/decisions.md#d1-never-delete-items-or-clear-indkøbte-varer)).
-- **Calls Coop only when an agent calls a tool:** nothing in the background, one call at a time.
+- **Never deletes:** neither Home Assistant nor a tool deletes or renames an item or clears
+  Indkøbte varer ([D1](docs/decisions.md#d1-never-delete-items-or-clear-indkøbte-varer)). Taking
+  an item off the list is ticking it.
+- **Calls Coop gently:** the list is read once per [read interval](docs/domain-language.md#dl-read-interval)
+  (an hour by default), on the refresh button, after each change, and when an agent calls a tool;
+  one call at a time.
 
 ## Install
 
@@ -48,7 +55,28 @@ open throughout.
 6. **The list:** if the Coop account has one shopping list, it is used. With several, choose the
    shared one.
 
-After setup, nothing is sent to Coop until an agent calls a tool or the owner starts a re-login.
+After setup, Home Assistant reads the list once, then once per read interval. Besides that, Coop is
+called only when someone changes the list, presses the refresh button, or an agent calls a tool.
+
+### Show the list on a dashboard
+
+The list is the entity **Coop Shared list**, on the device **Coop**. It shows in the *To-do lists*
+dashboard in the sidebar with no setup. To put it on another dashboard, add the **To-do list** card
+and choose that entity; the card's options can hide the shopped items and make a tap tick an item.
+Add the **Coop Refresh list** button next to it: the card has no refresh of its own.
+
+- **Adding** an item adds it to the Coop list with quantity 1.
+- **Ticking** an item moves it to Indkøbte varer, as ticking it in the app does; **unticking** puts
+  it back. An item with a quantity above 1 shows it as `Antal: N`.
+- **Renaming, editing the description or deleting** an item is refused, and nothing changes in Coop.
+- **Assist:** the entity may be exposed to Assist. Adding and ticking by voice then work; a voice
+  request to remove an item is refused.
+
+### The read interval
+
+*Settings → Devices & services → Coop → Configure → Read interval*: the minutes between Home
+Assistant's reads of the list, 60 by default, from 15 to 1440. Each read is one call on the owner's
+Coop login. The change applies at once, with no read of its own.
 
 ### Create the MCP token
 
@@ -117,10 +145,10 @@ transaction or receipt numbers, payment lines or the store's address
 ### When Coop refuses the login
 
 When Coop refuses the saved login ([refused refresh](docs/domain-language.md#dl-refused-refresh)),
-the tool call that met the refusal answers that the login has expired, and Home Assistant asks to
-re-authenticate the Coop integration. Until then every tool answers the same and nothing is sent to
-Coop. Re-authenticate with the same three pastes as setup; the chosen list and the MCP token stay
-as they are.
+the read or tool call that met the refusal says that the login has expired, and Home Assistant asks
+to re-authenticate the Coop integration. Until then the to-do entity is unavailable, every tool
+answers the same, and nothing is sent to Coop. Re-authenticate with the same three pastes as setup;
+the chosen list, the read interval and the MCP token stay as they are.
 
 ## Development
 
@@ -190,4 +218,4 @@ scripts/develop
 
 | Runnable | What it costs |
 |---|---|
-| The dev Home Assistant | Starting it sends nothing to Coop. Setting up the integration does: reading the app's configuration, the login, and reading the lists; so does every MCP tool call after it, and the confirm step of a re-login. On the real Coop each needs the owner's yes, and the owner's real Home Assistant must not hold the Coop login at the same time ([`AGENTS.md`, Live requests](AGENTS.md#live-requests)). |
+| The dev Home Assistant | Starting it sends nothing to Coop. Setting up the integration does: reading the app's configuration, the login, and reading the lists; so does loading it after that (one read of the list), every read interval, every change from the to-do entity, a press of the refresh button, every MCP tool call, and the confirm step of a re-login. On the real Coop each needs the owner's yes, and the owner's real Home Assistant must not hold the Coop login at the same time ([`AGENTS.md`, Live requests](AGENTS.md#live-requests)). |

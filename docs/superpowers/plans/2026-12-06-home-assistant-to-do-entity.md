@@ -151,14 +151,14 @@ Approving this plan approves these.
 
 ### Task 7: Docs
 
-- [ ] **Step 1:** `requirements.md`: add R-LIST-8 — as a family member, I add an item or tick it by voice through
+- [x] **Step 1:** `requirements.md`: add R-LIST-8 — as a family member, I add an item or tick it by voice through
   Assist, and a voice request to remove an item changes nothing.
-- [ ] **Step 2:** `README.md`: what the integration now does in Home Assistant; adding the To-do list card; the
+- [x] **Step 2:** `README.md`: what the integration now does in Home Assistant; adding the To-do list card; the
   refresh button; the read interval option; Assist may be exposed, and removing by voice is refused; taking an
   item off is ticking it.
-- [ ] **Step 3:** `architecture.md`: the coordinator, the entities and the hub's listener, in behaviour terms.
+- [x] **Step 3:** `architecture.md`: the coordinator, the entities and the hub's listener, in behaviour terms.
   `domain-language.md`: rows for the to-do entity, the refresh button and the read interval, if not there.
-- [ ] **Step 4:** Spec: tick "Not in this phase" as needed. `./scripts/check`. Commit, push.
+- [x] **Step 4:** Spec: tick "Not in this phase" as needed. `./scripts/check`. Commit, push.
 
 ### Task 8: The dev Home Assistant check (needs the owner's yes)
 
