@@ -79,6 +79,11 @@
       "shared_list": {
         "name": "Shared list"
       }
+    },
+    "button": {
+      "refresh_list": {
+        "name": "Refresh list"
+      }
     }
   },
   "exceptions": {

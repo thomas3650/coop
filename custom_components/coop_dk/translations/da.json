@@ -79,6 +79,11 @@
       "shared_list": {
         "name": "Fælles liste"
       }
+    },
+    "button": {
+      "refresh_list": {
+        "name": "Opdatér liste"
+      }
     }
   },
   "exceptions": {

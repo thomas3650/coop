@@ -132,11 +132,11 @@ Approving this plan approves these.
 
 **Files:** `button.py`, `strings.json`, `translations/*.json`, `tests/test_button.py`.
 
-- [ ] **Step 1:** Write the failing tests: one `button` entity on the device "Coop"; a press reads the list once;
+- [x] **Step 1:** Write the failing tests: one `button` entity on the device "Coop"; a press reads the list once;
   two presses within the cool-down read it once.
-- [ ] **Step 2:** Run. Expected: FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run, then `./scripts/check`. Expected: PASS. Commit, push.
+- [x] **Step 2:** Run. Expected: FAIL.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Run, then `./scripts/check`. Expected: PASS. Commit, push.
 
 ### Task 6: MCP and the entity together
 

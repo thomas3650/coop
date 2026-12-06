@@ -27,7 +27,7 @@ CONFIG_SCHEMA = cv.empty_config_schema(DOMAIN)
 
 type CoopConfigEntry = ConfigEntry[CoopRuntime]
 
-PLATFORMS = [Platform.TODO]
+PLATFORMS = [Platform.BUTTON, Platform.TODO]
 
 
 def tokens_data(tokens: Tokens) -> dict[str, str | float]:
