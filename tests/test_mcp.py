@@ -6,14 +6,16 @@ import json
 import logging
 import secrets
 from collections.abc import AsyncIterator, Awaitable, Callable
+from datetime import datetime
 from typing import Any
 from unittest.mock import AsyncMock, patch
+from zoneinfo import ZoneInfo
 
 import pytest
 from aiohttp import ClientResponse
 from aiohttp.test_utils import TestClient
-from coop_helpers import InFlight, logged_in
-from fake_coop import LIST_PATH, FakeCoop
+from coop_helpers import InFlight, daily_receipts, logged_in, no_page_pause
+from fake_coop import LIST_PATH, RECEIPT_PATH, FakeCoop, FakeReceipt
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
@@ -388,6 +390,64 @@ async def test_list_receipts(mcp: Mcp) -> None:
         "currency": "DKK",
     }
     assert len(receipts) == 2
+    assert set(result["structuredContent"]) == {"receipts"}
+
+
+@pytest.fixture
+def no_pause(monkeypatch: pytest.MonkeyPatch) -> None:
+    no_page_pause(monkeypatch)
+
+
+async def test_list_receipts_since_a_date(mcp: Mcp, fake: FakeCoop, no_pause: None) -> None:
+    daily_receipts(fake, 60)
+    result = await mcp.call("list_receipts", {"since": "2026-11-01"})
+    assert result["isError"] is False
+    content = result["structuredContent"]
+    assert content["complete"] is True
+    assert len(content["receipts"]) == 31
+    assert content["receipts"][-1]["purchased_at"] == "2026-11-01T12:00:00+01:00"
+    assert content["receipts"][0] == {
+        "receipt_id": "rcpt-0000",
+        "purchased_at": "2026-12-01T12:00:00+01:00",
+        "store_name": "Opdigtet Butik",
+        "total_ore": 4000,
+        "total_kroner": "40.00",
+        "currency": "DKK",
+    }
+    assert {r.path for r in fake.requests} == {f"{RECEIPT_PATH}/list"}
+
+
+async def test_since_is_midnight_in_copenhagen(mcp: Mcp, fake: FakeCoop, no_pause: None) -> None:
+    daily_receipts(fake, 3)
+    # Purchase times are Copenhagen time. Midnight in UTC would be 01:00 here and leave out 00:30.
+    fake.receipts[2].timestamp = "2026-11-30T00:30:00Z"
+    fake.receipts.append(FakeReceipt("rcpt-old", "2026-11-29T23:59:00Z", "Testbutik", 1.0, ""))
+    result = await mcp.call("list_receipts", {"since": "2026-11-30"})
+    ids = [r["receipt_id"] for r in result["structuredContent"]["receipts"]]
+    assert ids == ["rcpt-0000", "rcpt-0001", "rcpt-0002"]
+
+
+async def test_since_today_is_taken(mcp: Mcp, fake: FakeCoop, no_pause: None) -> None:
+    today = datetime.now(ZoneInfo("Europe/Copenhagen")).date().isoformat()
+    result = await mcp.call("list_receipts", {"since": today})
+    assert result["isError"] is False
+    assert result["structuredContent"] == {"receipts": [], "complete": True}
+
+
+async def test_a_walk_at_its_cap_is_not_complete(mcp: Mcp, fake: FakeCoop, no_pause: None) -> None:
+    daily_receipts(fake, 300)
+    result = await mcp.call("list_receipts", {"since": "2020-01-01"})
+    content = result["structuredContent"]
+    assert content["complete"] is False
+    assert len(content["receipts"]) == 250
+
+
+async def test_the_list_receipts_description_names_the_cap(mcp: Mcp) -> None:
+    tools = (await mcp.rpc("tools/list"))["result"]["tools"]
+    tool = next(t for t in tools if t["name"] == "list_receipts")
+    assert "250" in tool["description"]
+    assert set(tool["inputSchema"]["properties"]) == {"since"}
+    assert "required" not in tool["inputSchema"]
 
 
 async def test_get_receipt_gives_purchase_details_only(mcp: Mcp, fake: FakeCoop) -> None:
@@ -417,6 +477,17 @@ INVALID = [
     ("get_shared_list", {"extra": 1}),
     ("get_shared_list", [1]),
     ("list_receipts", {"limit": 5}),
+    ("list_receipts", {"since": "2026-11-01", "limit": 5}),
+    ("list_receipts", {"since": "2026-1-1"}),
+    ("list_receipts", {"since": "20260101"}),
+    ("list_receipts", {"since": "2026-W01-1"}),
+    ("list_receipts", {"since": "2026-02-30"}),
+    ("list_receipts", {"since": "2026-01-01T00:00"}),
+    ("list_receipts", {"since": "2026-01-01\n"}),
+    ("list_receipts", {"since": "２０２６-01-01"}),
+    ("list_receipts", {"since": "2999-01-01"}),
+    ("list_receipts", {"since": 20260101}),
+    ("list_receipts", {"since": None}),
     ("add_item", {}),
     ("add_item", {"names": []}),
     ("add_item", {"names": "Testost"}),

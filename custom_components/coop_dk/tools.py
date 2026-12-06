@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from collections.abc import Awaitable, Callable
-from datetime import datetime
+from datetime import date, datetime, time
 from typing import Any
 
 from .coop_client import (
@@ -22,6 +23,7 @@ from .coop_client import (
     UnparsedReceipt,
     is_receipt_id,
 )
+from .coop_client.receipts import COPENHAGEN, LIST_LIMIT, MAX_PAGES, PAGE_PAUSE
 from .hub import Hub, HubError
 
 _LOGGER = logging.getLogger(__name__)
@@ -29,6 +31,10 @@ _LOGGER = logging.getLogger(__name__)
 MAX_NAMES = 50
 MAX_NAME_LENGTH = 100
 MAX_ITEM_ID = 2**63 - 1
+# The most receipts one walk back to a date gives: its page cap times the receipts on a page.
+MAX_WALK_RECEIPTS = MAX_PAGES * int(LIST_LIMIT)
+# ASCII digits only: `\d` would take other scripts' digits too.
+_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 _ITEM_ID_SCHEMA = {"type": "integer", "minimum": 1, "maximum": MAX_ITEM_ID}
 _NO_INPUT = {"type": "object", "properties": {}, "additionalProperties": False}
@@ -104,9 +110,23 @@ TOOLS: list[dict[str, Any]] = [
         "title": "List the latest receipts",
         "description": (
             "The owner's latest 25 Coop receipts, newest first: each receipt's id, purchase "
-            "time, store and total. Amounts are in øre (integer) and in kroner (text)."
+            "time, store and total. With `since`, a date (YYYY-MM-DD), every receipt bought on "
+            "or after that day in Copenhagen instead, read back page by page, "
+            f"{PAGE_PAUSE:g} seconds apart; one call gives at most {MAX_WALK_RECEIPTS} receipts, "
+            "and `complete` is false when it stopped there before reaching the day. Amounts are "
+            "in øre (integer) and in kroner (text)."
         ),
-        "inputSchema": _NO_INPUT,
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "since": {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                    "description": "A date, YYYY-MM-DD, not after today.",
+                },
+            },
+            "additionalProperties": False,
+        },
         "annotations": _READ_ONLY,
     },
     {
@@ -236,12 +256,14 @@ def receipt(found: ParsedReceipt | UnparsedReceipt) -> dict[str, Any]:
 # The input checks.
 
 
-def _fields(arguments: Any, required: frozenset[str]) -> dict[str, Any]:
+def _fields(
+    arguments: Any, required: frozenset[str], optional: frozenset[str] = frozenset()
+) -> dict[str, Any]:
     if arguments is None:
         arguments = {}
     if not isinstance(arguments, dict):
         raise BadInput("the arguments must be an object")
-    unknown = set(arguments) - required
+    unknown = set(arguments) - required - optional
     if unknown:
         raise BadInput("unknown argument: " + ", ".join(sorted(str(k)[:40] for k in unknown)))
     missing = required - set(arguments)
@@ -276,6 +298,20 @@ def _receipt_id(value: Any) -> str:
     return value
 
 
+def since_date(value: Any) -> datetime:
+    """A date, `YYYY-MM-DD` and not after today in Copenhagen, as midnight in Copenhagen: purchase
+    times are Copenhagen time."""
+    if not isinstance(value, str) or _DATE.fullmatch(value) is None:
+        raise BadInput("since must be a date, YYYY-MM-DD")
+    try:
+        day = date.fromisoformat(value)
+    except ValueError:
+        raise BadInput("since must be a date, YYYY-MM-DD") from None
+    if day > datetime.now(COPENHAGEN).date():
+        raise BadInput("since must not be after today")
+    return datetime.combine(day, time(), tzinfo=COPENHAGEN)
+
+
 # The calls.
 
 
@@ -301,8 +337,11 @@ async def _put_back(hub: Hub, arguments: Any) -> dict[str, Any]:
 
 
 async def _list_receipts(hub: Hub, arguments: Any) -> dict[str, Any]:
-    _fields(arguments, frozenset())
-    return {"receipts": [_summary(s) for s in await hub.list_receipts()]}
+    fields = _fields(arguments, frozenset(), frozenset({"since"}))
+    if "since" not in fields:
+        return {"receipts": [_summary(s) for s in await hub.list_receipts()]}
+    found = await hub.list_receipts_since(since_date(fields["since"]))
+    return {"receipts": [_summary(s) for s in found.receipts], "complete": found.complete}
 
 
 async def _get_receipt(hub: Hub, arguments: Any) -> dict[str, Any]:

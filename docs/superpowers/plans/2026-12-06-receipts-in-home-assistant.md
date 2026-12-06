@@ -82,12 +82,12 @@ Approving this plan approves these.
 
 **Files:** `custom_components/coop_dk/tools.py`, `tests/test_mcp.py`.
 
-- [ ] **Step 1:** Failing tests: `list_receipts` without arguments answers as before; with `since` it answers the
+- [x] **Step 1:** Failing tests: `list_receipts` without arguments answers as before; with `since` it answers the
   receipts since that day and `complete`; a `since` of another shape, a date in the future, or an extra field is
   refused before any call to Coop.
-- [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement, with the tool's description saying a walk is capped at 250 receipts.
-- [ ] **Step 4:** Run `./scripts/check`. Expected: PASS. Commit.
+- [x] **Step 2:** Run them. Expected: FAIL.
+- [x] **Step 3:** Implement, with the tool's description saying a walk is capped at 250 receipts.
+- [x] **Step 4:** Run `./scripts/check`. Expected: PASS. Commit.
 
 ### Task 3: The receipt interval option
 
