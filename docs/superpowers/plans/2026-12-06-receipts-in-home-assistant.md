@@ -93,10 +93,10 @@ Approving this plan approves these.
 
 **Files:** `custom_components/coop_dk/const.py`, `config_flow.py`, `strings.json`, `translations/`, `tests/test_config_flow.py`.
 
-- [ ] **Step 1:** Failing tests: the options form shows the receipt interval, 3 by default; 1 is accepted, 0 refused.
-- [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run `./scripts/check`. Expected: PASS. Commit.
+- [x] **Step 1:** Failing tests: the options form shows the receipt interval, 3 by default; 1 is accepted, 0 refused.
+- [x] **Step 2:** Run them. Expected: FAIL.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Run `./scripts/check`. Expected: PASS. Commit.
 
 ### Task 4: The receipt coordinator and the Last receipt sensor
 

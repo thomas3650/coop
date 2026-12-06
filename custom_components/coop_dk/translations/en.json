@@ -54,11 +54,12 @@
     "step": {
       "init": {
         "title": "Coop options",
-        "description": "The MCP token lets agents connect to the Coop MCP server; without one, the MCP server is off. The read interval sets how often Home Assistant reads the shared list.",
+        "description": "The MCP token lets agents connect to the Coop MCP server; without one, the MCP server is off. The read interval sets how often Home Assistant reads the shared list, the receipt interval how often it reads the last receipt.",
         "menu_options": {
           "create_token": "Create MCP token",
           "remove_token": "Remove MCP token",
-          "read_interval": "Read interval"
+          "read_interval": "Read interval",
+          "receipt_interval": "Receipt interval"
         }
       },
       "create_token": {
@@ -70,6 +71,13 @@
         "description": "How often Home Assistant reads the shared list from Coop, in minutes. Each read is one call on your Coop login; the refresh button reads it at once.",
         "data": {
           "read_interval_minutes": "Minutes between reads"
+        }
+      },
+      "receipt_interval": {
+        "title": "Receipt interval",
+        "description": "How often Home Assistant reads the last receipt from Coop, in hours. Each read is one call on your Coop login, and one more when there is a new receipt; the refresh button reads it at once.",
+        "data": {
+          "receipt_interval_hours": "Hours between reads"
         }
       }
     }

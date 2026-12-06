@@ -1,5 +1,5 @@
 """Setup: the paste-back login against the fake Coop, the list choice, re-authentication, and
-the MCP token in the options."""
+the MCP token and the receipt interval in the options."""
 
 import hashlib
 import logging
@@ -12,7 +12,7 @@ from coop_helpers import logged_in
 from fake_coop import LIST_PATH, FakeCoop, FakeList
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.coop_dk import const
@@ -24,6 +24,7 @@ from custom_components.coop_dk.const import (
     CONF_REFRESH_TOKEN,
     DOMAIN,
     OPT_MCP_TOKEN_DIGEST,
+    OPT_RECEIPT_INTERVAL,
 )
 from custom_components.coop_dk.coop_client import DEFAULT_URL
 
@@ -330,3 +331,53 @@ async def test_the_options_keep_only_the_token_digest(
     logged = home_assistant_log(caplog)
     assert first not in logged
     assert second not in logged
+
+
+async def open_receipt_interval(hass: HomeAssistant, entry: MockConfigEntry) -> dict[str, Any]:
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] is FlowResultType.MENU
+    assert "receipt_interval" in result["menu_options"]
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "receipt_interval"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    return dict(result)
+
+
+async def test_the_receipt_interval_is_3_hours_by_default(
+    hass: HomeAssistant, ha_http: aiohttp.ClientSession, fake: FakeCoop
+) -> None:
+    entry = entry_for(fake)
+    entry.add_to_hass(hass)
+    result = await open_receipt_interval(hass, entry)
+    (key,) = result["data_schema"].schema
+    assert key == OPT_RECEIPT_INTERVAL
+    assert key.default() == 3
+
+
+async def test_the_receipt_interval_takes_1_hour_and_refuses_0(
+    hass: HomeAssistant, ha_http: aiohttp.ClientSession, fake: FakeCoop
+) -> None:
+    entry = entry_for(fake, **{OPT_MCP_TOKEN_DIGEST: "ab" * 32})
+    entry.add_to_hass(hass)
+    flow_id = (await open_receipt_interval(hass, entry))["flow_id"]
+    for wrong in (0, 25):
+        with pytest.raises(InvalidData):
+            await hass.config_entries.options.async_configure(
+                flow_id, {OPT_RECEIPT_INTERVAL: wrong}
+            )
+    result = await hass.config_entries.options.async_configure(flow_id, {OPT_RECEIPT_INTERVAL: 1})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options == {OPT_MCP_TOKEN_DIGEST: "ab" * 32, OPT_RECEIPT_INTERVAL: 1}
+    assert fake.requests == []
+
+
+async def test_the_receipt_interval_form_shows_the_chosen_one(
+    hass: HomeAssistant, ha_http: aiohttp.ClientSession, fake: FakeCoop
+) -> None:
+    entry = entry_for(fake)
+    entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(entry, options={OPT_RECEIPT_INTERVAL: 6})
+    result = await open_receipt_interval(hass, entry)
+    (key,) = result["data_schema"].schema
+    assert key.default() == 6
