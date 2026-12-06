@@ -114,6 +114,31 @@
     },
     "coop_failed": {
       "message": "Coop could not be reached, or gave an answer Home Assistant did not understand. Try again later."
+    },
+    "invalid_input": {
+      "message": "Invalid input: {reason}."
+    },
+    "receipt_not_found": {
+      "message": "No receipt with that id was found among the receipts read from Coop."
+    },
+    "not_loaded": {
+      "message": "Coop is not set up in Home Assistant, or not loaded."
+    }
+  },
+  "services": {
+    "get_receipts": {
+      "name": "Get receipts",
+      "description": "Reads your Coop receipts: the latest 25 with nothing given, every receipt since a date, or one receipt with its lines. Give a date or a receipt id, not both.",
+      "fields": {
+        "since": {
+          "name": "Since",
+          "description": "Every receipt bought on or after this day, read back 25 at a time, 2 seconds apart, at most 250; the answer says whether it reached the day."
+        },
+        "receipt_id": {
+          "name": "Receipt id",
+          "description": "One receipt's id from the list, answered with its lines, or unparsed with none when its numbers do not add up."
+        }
+      }
     }
   }
 }

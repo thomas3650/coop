@@ -28,6 +28,7 @@ from .coordinator import (
 )
 from .hub import Hub
 from .mcp import CoopMcpView
+from .services import async_setup_services
 
 CONFIG_SCHEMA = cv.empty_config_schema(DOMAIN)
 
@@ -46,9 +47,11 @@ def tokens_data(tokens: Tokens) -> dict[str, str | float]:
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the MCP endpoint, once. It answers 404 while no entry with an MCP token is loaded,
-    since Home Assistant cannot take a view away again."""
+    """Register the MCP endpoint and the get_receipts action, once. The endpoint answers 404 while
+    no entry with an MCP token is loaded, since Home Assistant cannot take a view away again; the
+    action is refused while no entry is loaded."""
     hass.http.register_view(CoopMcpView())
+    async_setup_services(hass)
     return True
 
 

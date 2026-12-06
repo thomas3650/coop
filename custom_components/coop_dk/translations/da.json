@@ -114,6 +114,31 @@
     },
     "coop_failed": {
       "message": "Coop kunne ikke nås, eller svarede noget, Home Assistant ikke forstod. Prøv igen senere."
+    },
+    "invalid_input": {
+      "message": "Ugyldigt input: {reason}."
+    },
+    "receipt_not_found": {
+      "message": "Ingen kvittering med det id blev fundet blandt de kvitteringer, der er læst fra Coop."
+    },
+    "not_loaded": {
+      "message": "Coop er ikke sat op i Home Assistant, eller ikke indlæst."
+    }
+  },
+  "services": {
+    "get_receipts": {
+      "name": "Hent kvitteringer",
+      "description": "Læser dine Coop-kvitteringer: de seneste 25, når intet er angivet, alle kvitteringer siden en dato, eller én kvittering med dens linjer. Angiv en dato eller et kvitterings-id, ikke begge.",
+      "fields": {
+        "since": {
+          "name": "Siden",
+          "description": "Alle kvitteringer købt på eller efter denne dag, læst tilbage 25 ad gangen med 2 sekunders mellemrum, højst 250; svaret siger, om læsningen nåede dagen."
+        },
+        "receipt_id": {
+          "name": "Kvitterings-id",
+          "description": "Én kvitterings id fra listen, besvaret med dens linjer, eller som ikke tolket uden linjer, når dens tal ikke går op."
+        }
+      }
     }
   }
 }

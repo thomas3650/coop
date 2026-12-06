@@ -336,7 +336,8 @@ async def _put_back(hub: Hub, arguments: Any) -> dict[str, Any]:
     return shared_list(await hub.put_back(item_id))
 
 
-async def _list_receipts(hub: Hub, arguments: Any) -> dict[str, Any]:
+async def list_receipts(hub: Hub, arguments: Any) -> dict[str, Any]:
+    """The latest 25 receipts; with `since`, every receipt since that day and `complete`."""
     fields = _fields(arguments, frozenset(), frozenset({"since"}))
     if "since" not in fields:
         return {"receipts": [_summary(s) for s in await hub.list_receipts()]}
@@ -344,7 +345,8 @@ async def _list_receipts(hub: Hub, arguments: Any) -> dict[str, Any]:
     return {"receipts": [_summary(s) for s in found.receipts], "complete": found.complete}
 
 
-async def _get_receipt(hub: Hub, arguments: Any) -> dict[str, Any]:
+async def get_receipt(hub: Hub, arguments: Any) -> dict[str, Any]:
+    """One receipt with its lines, or unparsed with none."""
     receipt_id = _receipt_id(_fields(arguments, frozenset({"receipt_id"}))["receipt_id"])
     return receipt(await hub.get_receipt(receipt_id))
 
@@ -354,8 +356,8 @@ _CALLS: dict[str, Callable[[Hub, Any], Awaitable[dict[str, Any]]]] = {
     "add_item": _add_item,
     "mark_as_shopped": _mark_as_shopped,
     "put_back": _put_back,
-    "list_receipts": _list_receipts,
-    "get_receipt": _get_receipt,
+    "list_receipts": list_receipts,
+    "get_receipt": get_receipt,
 }
 
 

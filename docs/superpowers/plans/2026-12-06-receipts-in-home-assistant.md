@@ -124,12 +124,12 @@ Approving this plan approves these.
 **Files:** `custom_components/coop_dk/__init__.py` or `services.py` (new), `services.yaml` (new), `strings.json`,
 `translations/`, `tests/test_services.py` (new).
 
-- [ ] **Step 1:** Failing tests: no fields gives the latest 25; `since` gives the walk and `complete`; `receipt_id`
+- [x] **Step 1:** Failing tests: no fields gives the latest 25; `since` gives the walk and `complete`; `receipt_id`
   gives the receipt with its lines; `since` with `receipt_id` is refused; a bad id is refused before any call; the
   answer has no field R-RECEIPT-2 keeps out.
-- [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run `./scripts/check`. Expected: PASS. Commit.
+- [x] **Step 2:** Run them. Expected: FAIL.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Run `./scripts/check`. Expected: PASS. Commit.
 
 ### Task 7: Docs
 
