@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-09
+
+### Fixed
+
+- When Coop refuses the login's refresh, or a refresh fails for now, Home Assistant's log says
+  why: the answer's status and Coop's error. A refresh that succeeds is logged at info level.
+
 ## [0.3.0] - 2026-12-06
 
 ### Added
