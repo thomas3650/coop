@@ -42,7 +42,7 @@ restated here.
 
 - <a id="r-receipt-1"></a>**R-RECEIPT-1** As the owner, an agent reads my latest 25 Coop receipts, or every receipt since a date — when, where and the total — and one receipt's lines with their quantities, prices and discounts, so it can tell me what we bought and what it cost.
 - <a id="r-receipt-2"></a>**R-RECEIPT-2** As the owner, an agent gets only a receipt's purchase details: never my member number, a transaction or receipt number, how I paid, or the store's address, so the MCP token exposes no more of me than my shopping.
-- <a id="r-receipt-3"></a>**R-RECEIPT-3** As the owner, a receipt whose numbers do not add up is reported as unparsed, never guessed, so an agent never tells me a wrong price.
+- <a id="r-receipt-3"></a>**R-RECEIPT-3** As the owner, a receipt whose till total disagrees or whose lines differ from the total by more than 1.00 kr is reported as unparsed with no lines, never guessed; a smaller line-sum mismatch (up to 1.00 kr, while the till total agrees) still returns the lines with a warning so the discrepancy is visible.
 - <a id="r-receipt-4"></a>**R-RECEIPT-4** As the owner, a Home Assistant action returns my receipts — the latest 25, every receipt since a date, or one receipt with its lines — so a script or Assist can answer what we bought.
 - <a id="r-receipt-5"></a>**R-RECEIPT-5** As the owner, a dashboard shows my last receipt — when, where, the total and what was bought — without the lines filling Home Assistant's history.
 

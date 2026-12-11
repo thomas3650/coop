@@ -55,6 +55,7 @@ def test_an_item_with_a_unit_price_and_a_discount() -> None:
     )
     assert (receipt.total_ore, receipt.vat_ore) == (4000, 800)
     assert (receipt.receipt_id, receipt.store_name) == ("rcpt-test-1", "Opdigtet Butik")
+    assert receipt.warning is None
 
 
 def test_a_member_discount_and_the_bonus_rows() -> None:
@@ -84,8 +85,27 @@ def test_thousands_and_odd_spaces_and_minus_signs() -> None:
     assert receipt.lines[1].line_total_ore == 100050
 
 
+def test_a_small_line_sum_mismatch_parses_with_a_warning() -> None:
+    lines = [
+        FakeReceiptLine("2 x TESTØL", "29,90", "14,95", [("Rabat", "-4,90"), ("Rabat", "-0,02")]),
+        FakeReceiptLine("2 x PANT", "2,00", "1,00"),
+    ]
+    listed = replace(LISTED, total_ore=2700)
+    receipt = _parsed(_page(lines=lines, total="27,00", vat="5,40"), listed)
+    assert receipt.total_ore == 2700
+    assert len(receipt.lines) == 2
+    assert receipt.warning == "the lines do not add up to the total (off by -0.02 kr)"
+
+
+def test_a_positive_mismatch_up_to_one_krone_parses_with_a_warning() -> None:
+    listed = replace(LISTED, total_ore=3900)
+    receipt = _parsed(_page(total="39,00"), listed)
+    assert len(receipt.lines) == 2
+    assert receipt.warning == "the lines do not add up to the total (off by +1.00 kr)"
+
+
 def test_lines_that_do_not_add_up_are_unparsed() -> None:
-    result = _unparsed(_page(total="41,00"))
+    result = _unparsed(_page(total="41,01"))
     assert result.reason == "the lines do not add up to the total"
     assert (result.receipt_id, result.store_name, result.total_ore) == (
         "rcpt-test-1",
@@ -111,7 +131,7 @@ def test_a_page_without_the_app_view_is_unparsed() -> None:
 
 
 def test_an_unparsed_receipt_gives_no_lines() -> None:
-    result = _unparsed(_page(total="41,00"))
+    result = _unparsed(_page(total="42,00"))
     assert not hasattr(result, "lines")
 
 
@@ -162,7 +182,7 @@ def test_the_dropped_fields_are_absent_from_the_answer() -> None:
     page = _page()
     for private in ("9999000011", "12345678", "Testvej 1", "5550001", "777123", "XXXX 0000"):
         assert private in page
-    for result in (parse_receipt(page, LISTED), parse_receipt(_page(total="41,00"), LISTED)):
+    for result in (parse_receipt(page, LISTED), parse_receipt(_page(total="42,00"), LISTED)):
         text = repr(result)
         for private in (
             "9999000011",

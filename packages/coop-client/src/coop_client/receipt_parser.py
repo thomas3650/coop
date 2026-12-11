@@ -28,6 +28,10 @@ _VOID = frozenset(
     {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"}
 )
 _SKIPPED = frozenset({"script", "style", "template"})
+# Small line-sum drift tolerated when the till receipt's AT BETALE still matches the total exactly:
+# Coop's app view can emit a small phantom discount subitem (observed at -0.01 kr per can on
+# discounted items with pant). Within this bound the lines are returned with a warning.
+MAX_SUM_DRIFT_ORE = 100
 
 
 # The result.
@@ -68,6 +72,7 @@ class ParsedReceipt:
     vat_ore: int
     total_rows: tuple[TotalRow, ...]
     lines: tuple[ReceiptLine, ...]
+    warning: str | None = None
 
 
 @dataclass(frozen=True)
@@ -239,6 +244,12 @@ def _one(nodes: list[_Node], what: str) -> _Node:
     return nodes[0]
 
 
+def _signed_kroner(ore: int) -> str:
+    sign = "-" if ore < 0 else "+"
+    whole, rest = divmod(abs(ore), 100)
+    return f"{sign}{whole}.{rest:02d}"
+
+
 def _parse(page: str, listed: ReceiptSummary) -> ParsedReceipt:
     if len(page.encode("utf-8")) > MAX_PAGE_BYTES:
         raise _Unparsed("the page is larger than the parser accepts")
@@ -256,13 +267,19 @@ def _parse(page: str, listed: ReceiptSummary) -> ParsedReceipt:
     if len(info) > 1:
         raise _Unparsed("the page has more than one discount table")
 
-    if (
-        sum(line.line_total_ore + sum(d.amount_ore for d in line.discounts) for line in lines)
-        != total
-    ):
+    line_sum = sum(
+        line.line_total_ore + sum(d.amount_ore for d in line.discounts) for line in lines
+    )
+    diff = line_sum - total
+    if abs(diff) > MAX_SUM_DRIFT_ORE:
         raise _Unparsed("the lines do not add up to the total")
     if _till_total(root) != total:
         raise _Unparsed("the till receipt's total differs")
+    warning = (
+        f"the lines do not add up to the total (off by {_signed_kroner(diff)} kr)"
+        if diff != 0
+        else None
+    )
 
     return ParsedReceipt(
         receipt_id=listed.receipt_id,
@@ -272,6 +289,7 @@ def _parse(page: str, listed: ReceiptSummary) -> ParsedReceipt:
         vat_ore=vat,
         total_rows=total_rows,
         lines=lines,
+        warning=warning,
     )
 
 

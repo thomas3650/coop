@@ -6,6 +6,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-11
+
+### Fixed
+
+- Receipts whose lines differ from the total by up to 1.00 kr (while the till total still agrees)
+  now return their parsed lines with a `warning` field instead of failing as unparsed, so small
+  discrepancies in Coop's app view stay visible in the JSON.
+
 ## [0.3.1] - 2026-12-09
 
 ### Fixed

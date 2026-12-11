@@ -455,6 +455,7 @@ async def test_get_receipt_gives_purchase_details_only(mcp: Mcp, fake: FakeCoop)
     result = await mcp.call("get_receipt", {"receipt_id": "rcpt-0002"})
     content = result["structuredContent"]
     assert content["parsed"] is True
+    assert "warning" not in content
     assert content["total_ore"] == 4000
     assert content["vat_kroner"] == "8.00"
     milk = content["lines"][0]
@@ -472,6 +473,31 @@ async def test_get_receipt_gives_purchase_details_only(mcp: Mcp, fake: FakeCoop)
     again = await mcp.call("get_receipt", {"receipt_id": "rcpt-0002"})
     assert again["structuredContent"] == content
     assert fake.requests == []
+
+
+async def test_get_receipt_returns_lines_and_warning_on_small_mismatch(
+    mcp: Mcp, fake: FakeCoop
+) -> None:
+    from dataclasses import replace
+
+    from fake_coop import FakeReceiptLine, build_receipt_page
+
+    page = build_receipt_page(
+        lines=[
+            FakeReceiptLine(
+                "2 x TESTØL", "29,90", "14,95", [("Rabat", "-4,90"), ("Rabat", "-0,02")]
+            ),
+            FakeReceiptLine("2 x PANT", "2,00", "1,00"),
+        ],
+        total="27,00",
+        vat="5,40",
+    )
+    fake.receipts[1] = replace(fake.receipts[1], total_value=27.0, page=page)
+    result = await mcp.call("get_receipt", {"receipt_id": fake.receipts[1].receipt_id})
+    content = result["structuredContent"]
+    assert content["parsed"] is True
+    assert content["warning"] == "the lines do not add up to the total (off by -0.02 kr)"
+    assert [line["text"] for line in content["lines"]] == ["TESTØL", "PANT"]
 
 
 INVALID = [

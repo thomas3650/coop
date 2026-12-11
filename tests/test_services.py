@@ -151,6 +151,30 @@ async def test_a_receipt_id_gives_the_receipt_with_its_lines(
     assert paths(fake) == [f"{RECEIPT_PATH}/rcpt-0001"]
 
 
+async def test_a_small_mismatch_receipt_gives_lines_and_warning(
+    hass: HomeAssistant, entry: MockConfigEntry, fake: FakeCoop
+) -> None:
+    from dataclasses import replace
+
+    from fake_coop import FakeReceiptLine, build_receipt_page
+
+    page = build_receipt_page(
+        lines=[
+            FakeReceiptLine(
+                "2 x TESTØL", "29,90", "14,95", [("Rabat", "-4,90"), ("Rabat", "-0,02")]
+            ),
+            FakeReceiptLine("2 x PANT", "2,00", "1,00"),
+        ],
+        total="27,00",
+        vat="5,40",
+    )
+    fake.receipts[1] = replace(fake.receipts[1], total_value=27.0, page=page)
+    answer = await get_receipts(hass, receipt_id="rcpt-0001")
+    assert answer["parsed"] is True
+    assert answer["warning"] == "the lines do not add up to the total (off by -0.02 kr)"
+    assert [line["text"] for line in answer["lines"]] == ["TESTØL", "PANT"]
+
+
 async def test_a_parsed_receipt_is_answered_from_the_cache(
     hass: HomeAssistant, entry: MockConfigEntry, fake: FakeCoop
 ) -> None:

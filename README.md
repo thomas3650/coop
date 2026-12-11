@@ -90,7 +90,9 @@ Coop login. The change costs no read of its own; it applies from the next read.
 The sensor **Coop Last receipt**, on the device **Coop**, has the purchase time as its state. Its
 attributes are the store, the total in øre and in kroner, whether the receipt was parsed, and for a
 parsed receipt the number of lines and the lines themselves: text, quantity, line total and
-discounts. A receipt whose numbers do not add up shows no lines. Home Assistant's history keeps
+discounts. A receipt whose lines differ from the total by up to 1.00 kr (while the till total
+agrees) still shows its lines with a `warning`; a larger mismatch shows no lines. Home Assistant's
+history keeps
 every attribute except the lines.
 
 Each read is one call for the receipt list; a purchase not seen before adds one call for its page.
@@ -188,7 +190,7 @@ HTTPS address (Nabu Casa or a reverse proxy). Setting that up is the owner's, ou
 | `mark_as_shopped` | Moves an open item to Indkøbte varer; answers the list | One change, then a read of the list |
 | `put_back` | Moves an item in Indkøbte varer back to the open items; answers the list | One change, then a read of the list |
 | `list_receipts` | The owner's latest 25 receipts: id, purchase time, store and total. With `since`, a date, every receipt bought on or after that day, and whether the answer reached the day | A read of the receipt list; with `since`, one per 25 receipts, 2 seconds apart, 10 at most |
-| `get_receipt` | One receipt's lines, quantities, prices, discounts and totals, or *unparsed* when its numbers do not add up | A read of the receipt; none while it is cached (the 100 most recently read, until Home Assistant restarts) |
+| `get_receipt` | One receipt's lines, quantities, prices, discounts and totals (with a `warning` if the lines differ from the total by up to 1.00 kr), or *unparsed* on a larger mismatch or unknown layout | A read of the receipt; none while it is cached (the 100 most recently read, until Home Assistant restarts) |
 
 Besides those calls:
 

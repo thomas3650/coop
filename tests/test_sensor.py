@@ -148,6 +148,31 @@ async def test_an_unparsed_receipt_has_no_lines(
     }
 
 
+async def test_a_small_mismatch_receipt_has_lines_and_warning(
+    hass: HomeAssistant, ha_http: Any, fake: FakeCoop
+) -> None:
+    from dataclasses import replace
+
+    from fake_coop import FakeReceiptLine, build_receipt_page
+
+    page = build_receipt_page(
+        lines=[
+            FakeReceiptLine(
+                "2 x TESTØL", "29,90", "14,95", [("Rabat", "-4,90"), ("Rabat", "-0,02")]
+            ),
+            FakeReceiptLine("2 x PANT", "2,00", "1,00"),
+        ],
+        total="27,00",
+        vat="5,40",
+    )
+    fake.receipts[0] = replace(fake.receipts[0], total_value=27.0, page=page)
+    await set_up(hass, fake)
+    attributes = dict(sensor(hass).attributes)
+    assert attributes["parsed"] is True
+    assert attributes["warning"] == "the lines do not add up to the total (off by -0.02 kr)"
+    assert attributes["line_count"] == 2
+
+
 async def test_no_receipt_is_unknown(hass: HomeAssistant, ha_http: Any, fake: FakeCoop) -> None:
     fake.receipts = []
     await set_up(hass, fake)
