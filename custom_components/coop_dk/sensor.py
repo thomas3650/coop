@@ -59,7 +59,7 @@ class CoopLastReceipt(CoopEntity[CoopReceiptCoordinator], SensorEntity):
         }
         if not isinstance(found, ParsedReceipt):
             return {**head, "parsed": False}
-        return {
+        attributes: dict[str, Any] = {
             **head,
             "parsed": True,
             "line_count": len(found.lines),
@@ -76,3 +76,6 @@ class CoopLastReceipt(CoopEntity[CoopReceiptCoordinator], SensorEntity):
                 for line in found.lines
             ],
         }
+        if found.warning is not None:
+            attributes["warning"] = found.warning
+        return attributes

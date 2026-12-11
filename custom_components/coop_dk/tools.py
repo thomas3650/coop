@@ -136,8 +136,10 @@ TOOLS: list[dict[str, Any]] = [
         "title": "Read one receipt",
         "description": (
             "One receipt's lines, quantities, prices, discounts and totals. `receipt_id` comes "
-            "from list_receipts. A receipt whose numbers do not add up is answered as unparsed, "
-            "with no lines. Amounts are in øre (integer) and in kroner (text)."
+            "from list_receipts. A small mismatch between the lines and the total (up to 1.00 kr) "
+            "still returns the lines with a `warning`; a larger mismatch or unknown layout is "
+            "answered as unparsed, with no lines. Amounts are in øre (integer) and in kroner "
+            "(text)."
         ),
         "inputSchema": {
             "type": "object",
@@ -228,7 +230,7 @@ def receipt(found: ParsedReceipt | UnparsedReceipt) -> dict[str, Any]:
     }
     if isinstance(found, UnparsedReceipt):
         return {**head, "parsed": False, "reason": found.reason}
-    return {
+    payload: dict[str, Any] = {
         **head,
         "parsed": True,
         **_amount("vat", found.vat_ore),
@@ -253,6 +255,9 @@ def receipt(found: ParsedReceipt | UnparsedReceipt) -> dict[str, Any]:
             for line in found.lines
         ],
     }
+    if found.warning is not None:
+        payload["warning"] = found.warning
+    return payload
 
 
 # The input checks.
