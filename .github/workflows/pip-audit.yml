@@ -22,6 +22,9 @@ jobs:
         with:
           enable-cache: false
       # pip-audit is pinned here; bump it by hand. The hashes in the export let it audit without installing.
+      # Only what ships is audited: the runtime dependencies of every workspace package. The dev group is left
+      # out because the Home Assistant test harness pins a whole Home Assistant whose own pins we cannot move.
+      # Workspace packages are left out because a local path has no hash, which --require-hashes refuses.
       - run: |
-          uv export --quiet --locked --format requirements-txt --no-emit-project -o "$RUNNER_TEMP/requirements.txt"
+          uv export --quiet --locked --format requirements-txt --all-packages --no-dev --no-emit-workspace -o "$RUNNER_TEMP/requirements.txt"
           uvx pip-audit==2.10.1 --strict --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt"
