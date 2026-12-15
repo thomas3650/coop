@@ -70,7 +70,7 @@ Every user of the house's Home Assistant can read the owner's receipts: the [Las
 | zizmor and actionlint | Pre-commit, CI, and zizmor online every Monday | Unsafe GitHub Actions triggers, overly wide permissions, unpinned or vulnerable actions |
 | SHA pins | Workflow files and pre-commit hook configuration | An action or hook moved under a mutable tag |
 | Dependabot version updates | GitHub, monthly with a 7-day cooldown | Stale GitHub Actions, pre-commit hook revs, and locked Python dependencies |
-| pip-audit | Every Monday via scheduled workflow | Known vulnerabilities in locked Python dependencies |
+| pip-audit | Every Monday via scheduled workflow | Known vulnerabilities in the locked runtime dependencies that ship; test and dev tooling is not audited |
 | Repo hygiene and doc checks | Offline test suite and CI | Untracked secret paths missing from `.gitignore`, code names leaking into docs, broken doc links |
 
 Release and CI workflow rules live in [`releasing.md`](releasing.md). GitHub notifies the owner of
