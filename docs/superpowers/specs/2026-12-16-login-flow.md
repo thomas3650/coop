@@ -1,6 +1,6 @@
 # The login flow — design
 
-**Status:** draft, for the owner's approval. **Issue:** #53. **Builds on:** the paste-back login of the
+**Status:** approved by the owner, 2026-12-16. **Issue:** #53. **Builds on:** the paste-back login of the
 [Home Assistant and MCP server spec](2026-12-05-home-assistant-and-mcp-server.md), and the login's
 diagnostics in #52. **Serves:** [R-SETUP-1](../../requirements.md#r-setup-1) (changed, below),
 [R-ACCOUNT-1](../../requirements.md#r-account-1), [R-ACCOUNT-2](../../requirements.md#r-account-2), and a new
