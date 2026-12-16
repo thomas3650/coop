@@ -23,8 +23,15 @@ from .tokens import Tokens, tokens_from_answer
 
 _LOGGER = logging.getLogger(__name__)
 
-# The longest error text from Coop that is logged; the answer is untrusted.
-_LOGGED_TEXT = 200
+# The longest error text from Coop that is logged; the answer is untrusted. Long enough for Ory's
+# generic invalid_grant text, about 230 characters, and a reason appended to it.
+_LOGGED_TEXT = 500
+# The most keys of an unreadable answer that are logged.
+_LOGGED_KEYS = 20
+# The fields of the token endpoint's error answer that are logged. Ory may put the specific reason
+# (expired, already used, not found) in `error_hint` or `error_debug` rather than in the generic
+# `error_description`.
+_LOGGED_FIELDS = ("error", "error_description", "error_hint", "error_debug")
 
 # The token endpoint's errors that mean the refresh token is no longer good.
 _REFUSALS = frozenset({"invalid_grant", "token_inactive"})
@@ -94,40 +101,73 @@ class CoopSession:
             "refresh_token": old.refresh_token,
             "client_id": self._config.client_id,
         }
-        status, answer = await _http.post_form(self._http, self._config.token_endpoint, form)
+        try:
+            status, answer = await _http.post_form(self._http, self._config.token_endpoint, form)
+        except TemporaryFailure as err:
+            _LOGGER.warning("The Coop refresh failed for now: %s", err)
+            raise
         if status == 200:
-            new = tokens_from_answer(answer, self._clock(), old.refresh_token)
+            try:
+                new = tokens_from_answer(answer, self._clock(), old.refresh_token)
+            except TemporaryFailure:
+                await self._keep_rotated_refresh_token(old, answer)
+                raise
             # The old refresh token is spent once Coop has answered, so the session holds the new
             # one even if storing it fails below.
             self._tokens = new
-            try:
-                await self._on_tokens(new)
-            except Exception:
-                _LOGGER.exception("The new Coop tokens could not be stored")
-                raise
+            await self._store(new)
             _LOGGER.info("The Coop session was refreshed and the new tokens were stored")
             return new.access_token
-        error = _answer_text(answer, "error")
-        description = _answer_text(answer, "error_description")
-        if status == 401 or (status == 400 and error in _REFUSALS):
+        details = _error_details(answer)
+        if status == 401 or (status == 400 and details.get("error") in _REFUSALS):
             self._refused = True
-            _LOGGER.warning(
-                "Coop refused the refresh token: status %s, error %r, description %r",
-                status,
-                error,
-                description,
-            )
+            _LOGGER.warning("Coop refused the refresh token: status %s, %r", status, details)
             raise RefreshRefused("Coop refused the refresh token; log in again")
-        _LOGGER.warning(
-            "The Coop refresh failed for now: status %s, error %r, description %r",
-            status,
-            error,
-            description,
-        )
+        _LOGGER.warning("The Coop refresh failed for now: status %s, %r", status, details)
         raise TemporaryFailure(f"the refresh answered {status}")
 
+    async def _keep_rotated_refresh_token(self, old: Tokens, answer: object) -> None:
+        """After a 200 the client could not read: keep a new refresh token if the answer has one.
 
-def _answer_text(answer: object, key: str) -> str | None:
-    """A short text field of the token endpoint's answer, for the log; None if there is none."""
-    value = answer.get(key) if isinstance(answer, dict) else None
-    return value[:_LOGGED_TEXT] if isinstance(value, str) else None
+        Coop may already have spent the old refresh token, so dropping a new one would end the
+        session at the next refresh. The access token is marked expired, so the next call
+        refreshes with the new refresh token.
+        """
+        _LOGGER.warning(
+            "The Coop refresh answered 200 with something the client cannot read: %r",
+            _answer_shape(answer),
+        )
+        refresh = answer.get("refresh_token") if isinstance(answer, dict) else None
+        if not isinstance(refresh, str) or not refresh or refresh == old.refresh_token:
+            return
+        kept = Tokens(access_token=old.access_token, refresh_token=refresh, expires_at=0.0)
+        self._tokens = kept
+        await self._store(kept)
+        _LOGGER.warning("The new Coop refresh token from that answer was kept and stored")
+
+    async def _store(self, tokens: Tokens) -> None:
+        try:
+            await self._on_tokens(tokens)
+        except Exception:
+            _LOGGER.exception("The new Coop tokens could not be stored")
+            raise
+
+
+def _error_details(answer: object) -> dict[str, str]:
+    """The text fields of the token endpoint's error answer that are logged, each cut short."""
+    if not isinstance(answer, dict):
+        return {}
+    return {
+        key: value[:_LOGGED_TEXT]
+        for key in _LOGGED_FIELDS
+        if isinstance(value := answer.get(key), str)
+    }
+
+
+def _answer_shape(answer: object) -> dict[str, str] | str:
+    """The keys of an answer and the type of each value, for the log; it may hold tokens, so no
+    value is logged."""
+    if not isinstance(answer, dict):
+        return type(answer).__name__
+    keys = list(answer)[:_LOGGED_KEYS]
+    return {str(key)[:_LOGGED_TEXT]: type(answer[key]).__name__ for key in keys}

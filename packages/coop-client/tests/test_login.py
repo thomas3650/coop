@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 import aiohttp
 import pytest
 from coop_client.config import RemoteConfiguration
-from coop_client.errors import BadRedirectAddress, TemporaryFailure
+from coop_client.errors import BadRedirectAddress, EarlierLoginAddress, TemporaryFailure
 from coop_client.login import (
     LOGIN_PAGE_HOST,
     Code,
@@ -272,6 +272,61 @@ def test_a_login_page_wrapping_a_login_page_is_a_bad_address(login: LoginRequest
     inner = _confirmation_page(_hand_back(_return_url(login)))
     with pytest.raises(BadRedirectAddress):
         read_pasted_address(CONFIG, login, _confirmation_page(inner))
+
+
+@pytest.mark.parametrize(
+    "pasted_for",
+    [
+        lambda login: _final("OtherStateXYZ"),
+        lambda login: _hand_back(_return_url(login, state="OtherStateXYZ")),
+    ],
+    ids=["final-address", "hand-back"],
+)
+def test_another_single_state_is_an_earlier_login_s_address(
+    login: LoginRequest, pasted_for: object
+) -> None:
+    assert callable(pasted_for)
+    with pytest.raises(EarlierLoginAddress):
+        read_pasted_address(CONFIG, login, pasted_for(login))
+
+
+@pytest.mark.parametrize(
+    "pasted_for",
+    [
+        lambda login: _final(login.state) + "&state=" + login.state,
+        lambda login: REDIRECT + "?" + urlencode({"code": "made-up-code"}),
+        lambda login: _hand_back(_return_url(login, client_id="another-client")),
+    ],
+    ids=["two-states", "no-state", "hand-back-client-id"],
+)
+def test_a_malformed_address_is_not_called_an_earlier_login_s(
+    login: LoginRequest, pasted_for: object
+) -> None:
+    assert callable(pasted_for)
+    with pytest.raises(BadRedirectAddress) as caught:
+        read_pasted_address(CONFIG, login, pasted_for(login))
+    assert not isinstance(caught.value, EarlierLoginAddress)
+
+
+@pytest.mark.parametrize(
+    ("pasted_for", "reason"),
+    [
+        (lambda login: _final(login.state).removeprefix("https://"), "no scheme"),
+        (lambda login: _final(login.state).replace("auth-redirect?", "auth-redirect/?"), "path"),
+        (lambda login: _final(login.state).replace("?", "#"), "after a #"),
+        (lambda login: _final(login.state).replace("https://", "http://"), "another scheme"),
+    ],
+    ids=["no-scheme", "trailing-slash", "fragment", "plain-http"],
+)
+def test_a_near_miss_names_how_it_differs_and_nothing_of_the_address(
+    login: LoginRequest, pasted_for: object, reason: str
+) -> None:
+    assert callable(pasted_for)
+    pasted = pasted_for(login)
+    with pytest.raises(BadRedirectAddress) as caught:
+        read_pasted_address(CONFIG, login, pasted)
+    assert reason in str(caught.value)
+    assert login.state not in str(caught.value)
 
 
 def test_reading_sends_nothing() -> None:

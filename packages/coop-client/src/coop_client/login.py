@@ -15,13 +15,13 @@ import time
 from base64 import urlsafe_b64encode
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import SplitResult, parse_qs, urlencode, urlsplit
 
 import aiohttp
 
 from . import _http
 from .config import RemoteConfiguration
-from .errors import BadRedirectAddress, TemporaryFailure
+from .errors import BadRedirectAddress, EarlierLoginAddress, TemporaryFailure
 from .tokens import Tokens, tokens_from_answer
 
 # The host of Coop's login pages, where the authorize request sends the browser, and the address
@@ -126,8 +126,9 @@ def _read(
     ):
         if "error" in query:
             raise _bad("the login ended with an error; start again")
-        if _one(query, "state") != login.state:
-            raise _bad("the address is not from this login; start again")
+        if not parts.query and "code=" in parts.fragment:
+            raise _bad("the address carries its code after a #, not after a ?")
+        _check_state(_one(query, "state"), login, "the address")
         code = _one(query, "code")
         if code is None:
             raise _bad("the address carries no code")
@@ -153,7 +154,26 @@ def _read(
         if inner is not None:
             return _read(config, login, inner, unwrap=False)
 
-    raise _bad("this is not an address of the login")
+    raise _bad(_why_not_a_login_address(parts, redirect))
+
+
+def _why_not_a_login_address(parts: SplitResult, redirect: SplitResult) -> str:
+    """Fixed text that says how an address differs from the login's end, for the log."""
+    if not parts.scheme:
+        return "the address has no scheme; it must start with https://"
+    if parts.netloc == redirect.netloc and parts.path != redirect.path:
+        return "the address has the login end's host but another path"
+    if parts.netloc == redirect.netloc:
+        return "the address has the login end's host but another scheme"
+    return "this is not an address of the login"
+
+
+def _check_state(state: str | None, login: LoginRequest, what: str) -> None:
+    """A single state that is not this login's is an earlier login's; `what` is fixed text."""
+    if state is None:
+        raise _bad(f"{what} carries no single state")
+    if state != login.state:
+        raise EarlierLoginAddress(f"{what} is from an earlier login, not this one; start again")
 
 
 def _checked_return_url(config: RemoteConfiguration, login: LoginRequest, url: str) -> str:
@@ -170,9 +190,9 @@ def _checked_return_url(config: RemoteConfiguration, login: LoginRequest, url: s
     if (
         _one(query, "client_id") != config.client_id
         or _one(query, "redirect_uri") != config.redirect_uri
-        or _one(query, "state") != login.state
     ):
         raise _bad("the hand-back is not this login's; start again")
+    _check_state(_one(query, "state"), login, "the hand-back")
     if _one(query, "login_verifier") is None:
         raise _bad("the hand-back carries no login verifier")
     return url

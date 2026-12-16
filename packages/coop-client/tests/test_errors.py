@@ -6,15 +6,22 @@ from coop_client import errors
 from coop_client.errors import (
     BadRedirectAddress,
     CoopError,
+    EarlierLoginAddress,
     NotFound,
     RefreshRefused,
     TemporaryFailure,
 )
 
 
-@pytest.mark.parametrize("error", [RefreshRefused, TemporaryFailure, NotFound, BadRedirectAddress])
+@pytest.mark.parametrize(
+    "error", [RefreshRefused, TemporaryFailure, NotFound, BadRedirectAddress, EarlierLoginAddress]
+)
 def test_every_error_derives_from_coop_error(error: type[Exception]) -> None:
     assert issubclass(error, CoopError)
+
+
+def test_an_earlier_login_s_address_is_a_bad_redirect_address() -> None:
+    assert issubclass(EarlierLoginAddress, BadRedirectAddress)
 
 
 def test_coop_error_is_an_exception() -> None:
@@ -23,7 +30,14 @@ def test_coop_error_is_an_exception() -> None:
 
 @pytest.mark.parametrize(
     "name",
-    ["CoopError", "RefreshRefused", "TemporaryFailure", "NotFound", "BadRedirectAddress"],
+    [
+        "CoopError",
+        "RefreshRefused",
+        "TemporaryFailure",
+        "NotFound",
+        "BadRedirectAddress",
+        "EarlierLoginAddress",
+    ],
 )
 def test_the_package_exports_the_errors(name: str) -> None:
     assert getattr(coop_client, name) is getattr(errors, name)

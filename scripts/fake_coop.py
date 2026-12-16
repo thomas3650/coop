@@ -214,6 +214,8 @@ class FakeCoop:
         # Answer refresh requests with 400 and this error when set.
         self.refresh_error: str | None = None
         self.omit_refresh_token = False
+        # Leave the access token out of token answers, so the answer cannot be read.
+        self.omit_access_token = False
         self.token_delay = 0.0
         self.compress_receipts = False
         # The last page of the receipt list leaves `nextCursor` out instead of sending null.
@@ -268,6 +270,8 @@ class FakeCoop:
         }
         if self.omit_refresh_token:
             del answer["refresh_token"]
+        if self.omit_access_token:
+            del answer["access_token"]
         return answer
 
     # The app.
