@@ -4,11 +4,13 @@ token, the read interval and the receipt interval.
 The owner logs in in a browser. The browser stops at addresses only the app can open; the owner
 pastes each one here and gets the next address to open, until the last one carries the code.
 Home Assistant never logs in on its own: re-authentication is this same flow, started by the
-owner. No pasted address, code, link or token is logged.
+owner. No pasted address, code, link or token is logged; a refused paste logs only the client's
+fixed reason.
 """
 
 from __future__ import annotations
 
+import logging
 import secrets
 from collections.abc import Mapping
 from typing import Any
@@ -51,6 +53,7 @@ from .coop_client import (
     BadRedirectAddress,
     CoopError,
     CoopSession,
+    EarlierLoginAddress,
     LoginRequest,
     OpenNext,
     RemoteConfiguration,
@@ -64,6 +67,8 @@ from .coop_client import (
     read_pasted_address,
 )
 from .mcp import token_digest
+
+_LOGGER = logging.getLogger(__name__)
 
 CONF_ADDRESS = "address"
 MAX_ADDRESS_LENGTH = 8192
@@ -142,8 +147,11 @@ class CoopConfigFlow(ConfigFlow, domain=DOMAIN):
                 if len(address) > MAX_ADDRESS_LENGTH:
                     raise BadRedirectAddress("the address is too long")
                 answer = read_pasted_address(self._config, self._login, address)
-            except BadRedirectAddress:
-                errors[CONF_ADDRESS] = "bad_address"
+            except BadRedirectAddress as err:
+                # The client's reason is fixed text; the address itself is never logged.
+                _LOGGER.debug("The pasted login address was refused: %s", err)
+                earlier = isinstance(err, EarlierLoginAddress)
+                errors[CONF_ADDRESS] = "earlier_login" if earlier else "bad_address"
             else:
                 if isinstance(answer, OpenNext):
                     self._link = answer.url
@@ -152,7 +160,8 @@ class CoopConfigFlow(ConfigFlow, domain=DOMAIN):
                     tokens = await finish_login(
                         async_get_clientsession(self.hass), self._config, self._login, answer
                     )
-                except BadRedirectAddress:
+                except BadRedirectAddress as err:
+                    _LOGGER.debug("Coop refused the login's code: %s", err)
                     # Coop refused the code; the login starts again from a new link.
                     self._begin_login()
                     return self._login_form("login", {"base": "code_refused"})

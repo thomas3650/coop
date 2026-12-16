@@ -97,6 +97,10 @@ async def test_a_failed_read_waits_for_the_next_interval(
     assert entry.state is ConfigEntryState.LOADED
     coordinator = runtime(entry).coordinator
     assert not coordinator.last_update_success
+    # The failure names which one it was, not only its kind.
+    assert "TemporaryFailure: the remote configuration answered 503" in str(
+        coordinator.last_exception
+    )
     sent = len(fake.requests)
     await later(hass, 30)
     assert len(fake.requests) == sent

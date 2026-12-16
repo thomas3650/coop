@@ -6,6 +6,7 @@ import coop_client
 
 PUBLISHED = {
     "BadRedirectAddress": "coop_client.errors",
+    "EarlierLoginAddress": "coop_client.errors",
     "CoopError": "coop_client.errors",
     "NotFound": "coop_client.errors",
     "RefreshRefused": "coop_client.errors",

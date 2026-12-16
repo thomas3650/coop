@@ -2,6 +2,7 @@
 refresh at a time, every new token handed to the caller before it is used."""
 
 import asyncio
+import logging
 
 import aiohttp
 import pytest
@@ -287,3 +288,155 @@ async def test_the_session_s_repr_hides_the_tokens(
     assert tokens.access_token not in repr(session)
     assert tokens.refresh_token not in repr(session)
     assert tokens.refresh_token not in repr(session.tokens)
+
+
+# What the log says about a failed refresh. The owner's logger is at WARNING, so each failure
+# leaves a warning that names why, and never a token.
+
+ORY_GENERIC = (
+    "The provided authorization grant (e.g., authorization code, resource owner credentials) or "
+    "refresh token is invalid, expired, revoked, does not match the redirection URI used in the "
+    "authorization request, or was issued to another client."
+)
+
+
+async def test_a_refusal_logs_the_whole_description_and_ory_s_hint_and_debug(
+    http: aiohttp.ClientSession,
+    config: RemoteConfiguration,
+    fake: FakeCoop,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    fake.fail_with = 400
+    fake.fail_body = {
+        "error": "invalid_grant",
+        "error_description": ORY_GENERIC + " The refresh token has expired.",
+        "error_hint": "Made-up hint.",
+        "error_debug": "Made-up debug text.",
+    }
+    session, tokens = _session(http, config, fake, expired=True)
+    with caplog.at_level(logging.WARNING, logger="coop_client"), pytest.raises(RefreshRefused):
+        await session.access_token()
+    log = caplog.text
+    assert "The refresh token has expired." in log
+    assert "Made-up hint." in log
+    assert "Made-up debug text." in log
+    assert tokens.refresh_token not in log
+
+
+async def test_a_long_error_text_is_cut_short(
+    http: aiohttp.ClientSession,
+    config: RemoteConfiguration,
+    fake: FakeCoop,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    fake.fail_with = 400
+    fake.fail_body = {"error": "invalid_grant", "error_description": "x" * 5000}
+    session, _ = _session(http, config, fake, expired=True)
+    with caplog.at_level(logging.WARNING, logger="coop_client"), pytest.raises(RefreshRefused):
+        await session.access_token()
+    assert "x" * 500 in caplog.text
+    assert "x" * 501 not in caplog.text
+
+
+async def test_a_refresh_that_cannot_reach_coop_is_logged(
+    http: aiohttp.ClientSession,
+    config: RemoteConfiguration,
+    fake: FakeCoop,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr("coop_client._http.TIMEOUT", aiohttp.ClientTimeout(total=0.05))
+    fake.token_delay = 0.5
+    session, _ = _session(http, config, fake, expired=True)
+    with caplog.at_level(logging.WARNING, logger="coop_client"), pytest.raises(TemporaryFailure):
+        await session.access_token()
+    assert "The Coop refresh failed for now: could not reach" in caplog.text
+
+
+async def test_an_unreadable_200_keeps_and_stores_its_new_refresh_token(
+    http: aiohttp.ClientSession,
+    config: RemoteConfiguration,
+    fake: FakeCoop,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    stored = Stored()
+    session, old = _session(http, config, fake, expired=True, stored=stored)
+    fake.omit_access_token = True
+    with caplog.at_level(logging.WARNING, logger="coop_client"), pytest.raises(TemporaryFailure):
+        await session.access_token()
+    # Coop spent the old refresh token; the new one is held and stored, never dropped.
+    assert fake.refresh_token_used(old.refresh_token)
+    assert len(stored.tokens) == 1
+    kept = stored.tokens[0].refresh_token
+    assert kept != old.refresh_token
+    assert session.tokens.refresh_token == kept
+    # The log names the answer's keys and types, and no value.
+    assert "'refresh_token': 'str'" in caplog.text
+    assert kept not in caplog.text
+    # The next call refreshes with the kept token, and the session goes on.
+    fake.omit_access_token = False
+    access = await session.access_token()
+    assert fake.refresh_token_used(kept)
+    assert access == session.tokens.access_token
+    assert _refreshes(fake) == 2
+
+
+async def test_a_kept_refresh_token_is_used_at_once_after_a_401(
+    http: aiohttp.ClientSession, config: RemoteConfiguration, fake: FakeCoop
+) -> None:
+    # The clock still counts the access token as valid; a 401 led to the unreadable refresh.
+    stored = Stored()
+    session, old = _session(http, config, fake, expired=False, stored=stored)
+    fake.omit_access_token = True
+    with pytest.raises(TemporaryFailure):
+        await session.refresh_after_401(old.access_token)
+    kept = stored.tokens[0].refresh_token
+    fake.omit_access_token = False
+    fake.requests.clear()
+    # The stale access token is not handed out again: the next call refreshes with the kept token.
+    access = await session.access_token()
+    assert access != old.access_token
+    assert fake.refresh_token_used(kept)
+    assert _refreshes(fake) == 1
+
+
+async def test_an_unreadable_200_repeating_the_old_refresh_token_stores_nothing(
+    http: aiohttp.ClientSession, config: RemoteConfiguration, fake: FakeCoop
+) -> None:
+    stored = Stored()
+    session, old = _session(http, config, fake, expired=True, stored=stored)
+    fake.fail_with = 200
+    fake.fail_body = {"refresh_token": old.refresh_token}
+    with pytest.raises(TemporaryFailure):
+        await session.access_token()
+    assert stored.tokens == []
+    assert session.tokens == old
+
+
+async def test_a_kept_refresh_token_that_cannot_be_stored_raises(
+    http: aiohttp.ClientSession, config: RemoteConfiguration, fake: FakeCoop
+) -> None:
+    async def broken(tokens: Tokens) -> None:
+        raise OSError("disk full")
+
+    access, refresh = fake.issue_tokens()
+    old = Tokens(access_token=access, refresh_token=refresh, expires_at=NOW - 1)
+    session = CoopSession(http, config, old, broken, clock=Clock())
+    fake.omit_access_token = True
+    with pytest.raises(OSError, match="disk full"):
+        await session.access_token()
+    # The session still holds the new refresh token: the old one is spent.
+    assert session.tokens.refresh_token != refresh
+
+
+async def test_an_unreadable_200_without_a_new_refresh_token_stores_nothing(
+    http: aiohttp.ClientSession, config: RemoteConfiguration, fake: FakeCoop
+) -> None:
+    stored = Stored()
+    session, old = _session(http, config, fake, expired=True, stored=stored)
+    fake.omit_access_token = True
+    fake.omit_refresh_token = True
+    with pytest.raises(TemporaryFailure):
+        await session.access_token()
+    assert stored.tokens == []
+    assert session.tokens == old

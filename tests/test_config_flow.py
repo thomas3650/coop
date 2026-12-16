@@ -186,6 +186,32 @@ async def test_a_bad_address_is_a_form_error_and_sends_nothing(
     assert fake.requests == []
 
 
+async def test_an_earlier_login_s_address_has_its_own_error_and_logs_only_the_reason(
+    hass: HomeAssistant,
+    ha_http: aiohttp.ClientSession,
+    fake: FakeCoop,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.DEBUG, logger="custom_components.coop_dk")
+    result = await start(hass)
+    link = result["description_placeholders"]["link"]
+    fake.requests.clear()
+    earlier = "https://mobile-app/auth-redirect?" + urlencode(
+        {"code": "made-up-code", "state": "EarlierState"}
+    )
+    result = await paste(hass, result["flow_id"], earlier)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "login"
+    assert result["errors"] == {"address": "earlier_login"}
+    # The same login goes on: its link is unchanged, and nothing was sent.
+    assert result["description_placeholders"]["link"] == link
+    assert fake.requests == []
+    log = home_assistant_log(caplog)
+    assert "the address is from an earlier login" in log
+    assert "made-up-code" not in log
+    assert "EarlierState" not in log
+
+
 async def test_a_refused_code_starts_a_new_login(
     hass: HomeAssistant, ha_http: aiohttp.ClientSession, fake: FakeCoop
 ) -> None:

@@ -4,6 +4,7 @@ from .config import DEFAULT_URL, RemoteConfiguration, fetch_remote_configuration
 from .errors import (
     BadRedirectAddress,
     CoopError,
+    EarlierLoginAddress,
     NotFound,
     RefreshRefused,
     TemporaryFailure,
@@ -37,6 +38,7 @@ __all__ = [
     "CoopError",
     "CoopSession",
     "Discount",
+    "EarlierLoginAddress",
     "Item",
     "LoginRequest",
     "NotFound",

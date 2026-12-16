@@ -7,7 +7,7 @@
       },
       "login": {
         "title": "Log ind hos Coop",
-        "description": "Login kræver tre indsætninger. Hold denne dialog åben; linket åbner i en ny fane.\n\n1. [Åbn Coops login]({link}) og indtast din e-mail eller dit telefonnummer.\n2. Coop viser **Log ind med MitID**. **Før du trykker Fortsæt**, kopierer du sidens adresse fra adresselinjen, indsætter den herunder og indsender.",
+        "description": "Login kræver tre indsætninger. Hold denne dialog åben; linket åbner i en ny fane.\n\n1. [Åbn Coops login]({link}) og indtast din e-mail eller dit telefonnummer.\n2. Coop viser **Log ind med MitID**. **Før du trykker Fortsæt**, kopierer du sidens adresse fra adresselinjen, indsætter den herunder og indsender.\n\nHvis linket i stedet straks ender på en fejlside med en adresse, der starter med `https://mobile-app/auth-redirect`, har Coop husket dit login: kopiér hele adressen, indsæt den herunder og indsend.",
         "data": {
           "address": "Adresse fra browseren"
         },
@@ -40,6 +40,7 @@
     "error": {
       "cannot_connect": "Kunne ikke nå Coop, eller Coop gav et svar, der ikke blev forstået. Prøv igen senere.",
       "bad_address": "Denne adresse fortsætter ikke dette login. Indsæt hele adressen fra browserens adresselinje. Hvis det bliver ved med at fejle, så luk dialogen og start forfra.",
+      "earlier_login": "Denne adresse afslutter et tidligere login, ikke dette; browseren har måske husket et ældre Coop-login. Luk dialogen, start forfra, og åbn det nye link i et privat vindue.",
       "code_refused": "Coop afviste login; det har måske taget for lang tid. Åbn det nye link herunder og log ind igen.",
       "unknown_list": "Vælg en af de viste lister."
     },

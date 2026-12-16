@@ -29,3 +29,10 @@ class BadRedirectAddress(CoopError):
     It is not an address of this login, its state does not match, it carries an error, or Coop
     refused its code.
     """
+
+
+class EarlierLoginAddress(BadRedirectAddress):
+    """The pasted address is a login's, but its state is not this login's: it ends an earlier one.
+
+    A browser that remembers an earlier login at Coop can be sent back to that login's end.
+    """

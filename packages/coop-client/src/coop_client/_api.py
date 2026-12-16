@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
+from urllib.parse import urlsplit
 
 import aiohttp
 
@@ -13,6 +15,8 @@ from .session import CoopSession
 # The only methods the client sends to a Coop service. Coop's call that removes a list item is a
 # DELETE, so leaving DELETE out keeps every module of the client off it.
 ALLOWED_METHODS = frozenset({"GET", "POST", "PUT"})
+
+_LOGGER = logging.getLogger(__name__)
 
 
 async def send(
@@ -35,6 +39,9 @@ async def send(
     token = await session.access_token()
     status, body = await _send_once(http, method, url, token, params, json_body, limit)
     if status == 401:
+        # The session refreshes once the access token's expiry has passed, so a 401 means Coop
+        # turned down a token the client still held valid; the log names the service only.
+        _LOGGER.warning("Coop's %s answered 401; refreshing the session", urlsplit(url).hostname)
         token = await session.refresh_after_401(token)
         status, body = await _send_once(http, method, url, token, params, json_body, limit)
     if 200 <= status < 300:

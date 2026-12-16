@@ -4,9 +4,11 @@ There is no delete: no method, and no request the client can send to Coop's dele
 """
 
 import inspect
+import logging
 import re
 from dataclasses import replace
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import aiohttp
 import pytest
@@ -165,6 +167,23 @@ async def test_a_second_401_is_temporary_and_not_retried_again(
         ("POST", "/oauth2/token"),
         ("POST", f"{LISTS_PATH}/{LIST}/items/bulk"),
     ]
+
+
+async def test_a_401_is_logged_naming_the_service_only(
+    client: ShoppingListClient,
+    session: CoopSession,
+    config: RemoteConfiguration,
+    fake: FakeCoop,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    stale = session.tokens.access_token
+    fake.revoke_access_tokens()
+    with caplog.at_level(logging.WARNING, logger="coop_client"):
+        await client.get_items(LIST)
+    service = urlsplit(config.shopping_list_base_url).hostname
+    assert f"Coop's {service} answered 401;" in caplog.text
+    assert str(LIST) not in caplog.text
+    assert stale not in caplog.text
 
 
 async def test_a_refused_refresh_after_a_401_reaches_the_caller(

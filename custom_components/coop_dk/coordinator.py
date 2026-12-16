@@ -43,8 +43,9 @@ def receipt_interval(options: Any) -> timedelta:
 
 
 def _update_failed(what: str, err: HubError | CoopError) -> UpdateFailed:
-    # The client's errors carry no token or item; their class names the kind of failure.
-    return UpdateFailed(f"Could not read the Coop {what} ({type(err).__name__})")
+    # The client's error messages carry no token, code or pasted address (their module says so),
+    # so the message can say which failure it was, after the class that names its kind.
+    return UpdateFailed(f"Could not read the Coop {what} ({type(err).__name__}: {err})")
 
 
 class CoopCoordinator(DataUpdateCoordinator[list[Item]]):
