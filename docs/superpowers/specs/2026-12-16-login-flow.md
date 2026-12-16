@@ -53,6 +53,8 @@ the app splits it ([the steps](../../research/2026-12-05-first-capture.md#how-th
   tokens are stored and nothing is shown. If Coop asks for anything (the login page, MitID) or answers anything
   else, Home Assistant stops and opens the re-login for the owner.
 - At most one silent re-login per refused refresh, never retried.
+- Once it has failed, Home Assistant sends nothing to Coop until the owner logs in again, across restarts and
+  reloads too.
 - The cookies kept for it are only those capture 2 shows the recovery needs. They are a credential, kept like the
   refresh token and never logged.
 
@@ -82,11 +84,11 @@ Each on the owner's fresh yes, with the real Home Assistant's integration stoppe
 1. **The email in Home Assistant.** Answered: yes, after capture 1 (owner, 2026-12-16).
 2. **Remember the email or phone.** Answered: yes, filled in at a re-login (owner, 2026-12-16).
 3. **A silent re-login.** Answered: yes, one, after capture 2 (owner, 2026-12-16).
-4. **A refused login across restarts.** Recommended: once the silent re-login has failed, Home Assistant sends
-   nothing to Coop until the owner logs in, across restarts and reloads too. Today a reload sends the refused refresh
-   token again. The other way: keep today's behaviour.
-5. **The order of the work.** Recommended: capture 1, then a PR with the email login; capture 2, then a PR with the
-   silent re-login. Capture 2 takes at least seven days, so the email login does not wait for it. The other way: both
+4. **A refused login across restarts.** Answered: as recommended (owner, 2026-12-16). Recommended: once the silent
+   re-login has failed, Home Assistant sends nothing to Coop until the owner logs in, across restarts and reloads
+   too. Today a reload sends the refused refresh token again. The other way: keep today's behaviour.
+5. **The order of the work.** Answered: as recommended (owner, 2026-12-16). Recommended: capture 1, then a PR with
+   the email login; capture 2, then a PR with the silent re-login. Capture 2 takes at least seven days, so the email login does not wait for it. The other way: both
    captures first, then one PR.
 
 ## Verification
