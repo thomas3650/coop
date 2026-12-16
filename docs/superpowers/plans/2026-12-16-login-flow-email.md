@@ -12,8 +12,8 @@ fallback. Built only after capture 1 shows what the app's web view sends.
 **Issue:** [#53](https://github.com/thomas3650/coop/issues/53).
 
 **Spec:** [the login flow](../specs/2026-12-16-login-flow.md): [the login](../specs/2026-12-16-login-flow.md#the-login),
-[capture 1](../specs/2026-12-16-login-flow.md#the-captures), and owner's call 4. The silent re-login and capture 2
-are the next plan.
+[capture 1](../specs/2026-12-16-login-flow.md#the-captures), and owner's calls 4 and 5. The silent re-login is the
+next plan.
 
 **Serves:** [R-SETUP-1](../../requirements.md#r-setup-1), [R-SETUP-3](../../requirements.md#r-setup-3),
 [R-ACCOUNT-1](../../requirements.md#r-account-1), [R-ACCOUNT-2](../../requirements.md#r-account-2),
@@ -41,7 +41,7 @@ Approving this plan approves these.
 
 | Choice | Recommended | Why | The other way |
 |---|---|---|---|
-| Where the login's cookies live | **In memory, for one login only**, in a cookie jar of the login's own, dropped when it ends | Nothing new on disk until the silent re-login needs it; Home Assistant's shared web session never holds Coop's cookies | Store them now, ahead of the silent re-login |
+| Where the login's cookies live | **In memory, for one login only**, in a cookie jar of the login's own, dropped when it ends; except `oauth2_authentication_session` and the `id_token`, kept in the config entry like the refresh token and never logged (changed after capture 1, owner, 2026-12-16) | Home Assistant's shared web session never holds Coop's cookies; the silent re-login needs those two from the login before it, so keeping them now spares the owner one more login | Store none of them until the silent re-login |
 | The field | **One field, "Email or phone"**, as the login page has | The same input the app takes | Two fields |
 | The login page's user agent | **The web view's**, as capture 1 shows it, on the login page's calls only; the token and service calls keep the app's own | Each host sees the client it sees from the app | The app's own on every call |
 | The refused login across restarts | **In this plan**: a refused refresh is kept in the config entry, so a restart or reload sends nothing until the owner logs in | It stands alone and stops a dead token being sent on every reload now | In the silent re-login's plan |
@@ -53,13 +53,13 @@ Approving this plan approves these.
 What the app's web view sends from the authorize request to the redirect, by the
 [rig](../../reverse-engineering.md) and its [supervised session](../../reverse-engineering.md#the-session-is-supervised).
 
-- [ ] **Step 1:** Ask the owner for the run. The owner stops the integration on the real Home Assistant.
-- [ ] **Step 2:** On the emulator, the owner logs the app out, if it is logged in, and logs in again with the email
+- [x] **Step 1:** Ask the owner for the run. The owner stops the integration on the real Home Assistant.
+- [x] **Step 2:** On the emulator, the owner logs the app out, if it is logged in, and logs in again with the email
   and MitID. Nothing else.
-- [ ] **Step 3:** Scrub the flows and read them by hand. Record per request: method, host, path, header names, the
+- [x] **Step 3:** Scrub the flows and read them by hand. Record per request: method, host, path, header names, the
   values that are not secret (user agent, origin, referer, content type), cookie names per host, where any
   anti-forgery token comes from, and whether a bot check, a CAPTCHA or a script challenge ran.
-- [ ] **Step 4:** Write `docs/research/2026-12-<dd>-email-step-capture.md` and its row in
+- [x] **Step 4:** Write `docs/research/2026-12-<dd>-email-step-capture.md` and its row in
   `docs/research/README.md`; add the login page's calls to [`api.md`](../../api.md) in the
   [standard](../../api-standard.md)'s shape.
 - [ ] **Step 5:** The owner starts the real Home Assistant's integration again.
@@ -67,7 +67,9 @@ What the app's web view sends from the authorize request to the redirect, by the
 **Stop for the owner** if a bot check, a CAPTCHA or a script challenge ran, or if any value the login page needs is
 made by its scripts in a way the capture cannot show. The email login is then dropped, as the spec says.
 
-The emulator's app stays logged in after this run and is closed: that is capture 2's starting point.
+Done 2026-12-16: [the capture](../../research/2026-12-16-email-login-capture.md). No bot check. The owner left the
+real Home Assistant's integration loaded but logged out, instead of stopped. The run also showed the app's
+recovery from a refused refresh, so capture 2 is not run. Step 5 waits for the owner.
 
 ### Task 2: The fake Coop's login page
 
@@ -90,7 +92,8 @@ The emulator's app stays logged in after this run and is closed: that is capture
     `login_verifier`); finishing follows it with the login's cookies, reads the code from the redirect without
     loading it, checks the state and exchanges the code;
   - each unexpected answer is one new error, the email login is unavailable, and nothing is retried;
-  - the cookies stay in the login's own jar, never in the caller's session;
+  - the cookies stay in the login's own jar, never in the caller's session; the login's result carries
+    `oauth2_authentication_session` (its value and expiry) and the `id_token` for the caller to keep;
   - no message or log line carries the email, phone, a cookie, a code or a pasted address.
 - [ ] **Step 2:** Run. Expected: FAIL. Implement. Run, then `./scripts/check`. Expected: PASS. Commit.
 
@@ -101,7 +104,7 @@ The emulator's app stays logged in after this run and is closed: that is capture
 
 - [ ] **Step 1:** Write the failing tests:
   - setup asks for the email or phone, shows the MitID link and one paste field, and creates the entry with the
-    email or phone kept;
+    email or phone, the session cookie and the `id_token` kept;
   - a re-login fills in the kept email or phone, and keeps the list and the MCP token;
   - when the email login is unavailable, the dialog offers today's paste-back login, which still works;
   - nothing personal is logged.
@@ -138,6 +141,6 @@ Invoke `writing-coop-docs` first.
 
 ## Not in this plan
 
-- Capture 2 and the silent re-login: the next plan, once the emulator's app has been idle seven days.
+- The silent re-login: the next plan, right after this one; capture 1 showed what it sends.
 - Login by member number.
 - Home Assistant receiving the MitID result itself, with no paste.

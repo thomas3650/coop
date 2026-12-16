@@ -50,14 +50,16 @@ the app splits it ([the steps](../../research/2026-12-05-first-capture.md#how-th
 ## Staying logged in
 
 - Unchanged: a refresh only once the access token has expired, or after a 401.
-- **One silent re-login.** When Coop refuses the refresh, Home Assistant sends what capture 2 shows the app
+- **One silent re-login.** When Coop refuses the refresh, Home Assistant sends what capture 1 showed the app
   sending to recover, with the Coop login cookies it kept from the last login. If Coop answers with a code, the new
   tokens are stored and nothing is shown. If Coop asks for anything (the login page, MitID) or answers anything
   else, Home Assistant stops and opens the re-login for the owner.
 - At most one silent re-login per refused refresh, never retried.
 - Once it has failed, Home Assistant sends nothing to Coop until the owner logs in again, across restarts and
   reloads too.
-- The cookies kept for it are only those capture 2 shows the recovery needs. They are a credential, kept like the
+- The cookies kept for it are only those capture 1 showed the recovery needs: `oauth2_authentication_session`,
+  with the last login's `id_token`. The email login keeps them from its first login, so the silent re-login works
+  without one more login. They are a credential, kept like the
   refresh token and never logged.
 
 ## The captures
@@ -68,7 +70,7 @@ Each on the owner's fresh yes, with the real Home Assistant's integration stoppe
 | Capture | What the app does | What it records |
 |---|---|---|
 | 1. The email step | A fresh login in the emulator's app, to MitID and back | For each request from the authorize request to the redirect: method, host, path, header names, the values that are not secret (user agent, origin, referer, content type), cookie names per host, where any anti-forgery token comes from, and whether a bot check or CAPTCHA runs |
-| 2. The recovery | The emulator's app left logged in and closed, then opened after its access token's seven days | Whether it refreshes; the token endpoint's answer (status and error fields); what it sends next, with the same detail as capture 1; whether the owner is asked for anything |
+| 2. The recovery (not run: capture 1 answered it) | The emulator's app left logged in and closed, then opened after its access token's seven days | Whether it refreshes; the token endpoint's answer (status and error fields); what it sends next, with the same detail as capture 1; whether the owner is asked for anything |
 
 - **Stop conditions.** A bot check or CAPTCHA in capture 1 drops the email login: the paste-back login stays. If
   capture 2 shows the app asking the owner, or no silent recovery, the silent re-login is dropped.
@@ -89,7 +91,10 @@ Each on the owner's fresh yes, with the real Home Assistant's integration stoppe
 4. **A refused login across restarts.** Answered: as recommended (owner, 2026-12-16). Recommended: once the silent
    re-login has failed, Home Assistant sends nothing to Coop until the owner logs in, across restarts and reloads
    too. Today a reload sends the refused refresh token again. The other way: keep today's behaviour.
-5. **The order of the work.** Answered: as recommended (owner, 2026-12-16). Recommended: capture 1, then a PR with
+5. **The order of the work.** Answered: as recommended (owner, 2026-12-16); then changed after capture 1, which
+   showed the app's recovery, by the agent the owner left it to (owner, 2026-12-16): capture 2 is not run, the
+   email login keeps the session cookie and `id_token` from its first login, and the silent re-login's plan follows
+   the email login with no wait. The first answer was: capture 1, then a PR with
    the email login; capture 2, then a PR with the silent re-login. Capture 2 takes at least seven days, so the email login does not wait for it. The other way: both
    captures first, then one PR.
 
