@@ -12,8 +12,10 @@ story, R-SETUP-3 (below).
   three when it does not.
 - On the real Home Assistant, Coop refused the refresh token about three days after setup and again at the access
   token's seven-day expiry, so the login ended with no refresh ever succeeding ([notes](../../notes.md)).
-- In the app the owner does not log in every week (owner, 2026-12-16). The app appears to recover from a refused
-  refresh with a silent login in its web view ([A-AUTH-1](../../api.md#a-auth-1), inferred).
+- In the app the owner does not log in every week (owner, 2026-12-16). When written, this spec inferred that the
+  app recovers from a refused refresh with a silent login in its web view. Capture 1 measured it: the app's own
+  HTTP client, not the web view, logs in again with the last login's cookie and `id_token`
+  ([A-AUTH-1](../../api.md#a-auth-1); [the silent re-login](../../research/2026-12-16-email-login-capture.md#the-silent-re-login)).
 
 The aim: a login that takes the email or phone and one paste, and a login that lasts as the app's does.
 
