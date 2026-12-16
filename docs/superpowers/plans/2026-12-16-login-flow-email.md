@@ -132,6 +132,10 @@ Invoke `writing-coop-docs` first.
 
 ### Task 7: The live check (needs the owner's yes)
 
+Changed for this work (owner, 2026-12-16, "we test in prod, and fix it if there is a error. but only for this
+session"): no dev Home Assistant run. The email login is released, the owner logs in with it on the real Home
+Assistant, and any error gets a fix PR. Steps 1–3 below give way to that; step 4 stays.
+
 - [ ] **Step 1:** Ask the owner for the run. The owner stops the integration on the real Home Assistant.
 - [ ] **Step 2:** In the dev Home Assistant on the real Coop, the owner sets up the integration with the email and
   one paste. The list reads.
