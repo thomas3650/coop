@@ -53,7 +53,10 @@ The rules in [`AGENTS.md`](../AGENTS.md#non-negotiable-rules) and:
 - Never commits raw captures, tokens, member identifiers, or household list items.
 - Never adds a path to delete items or clear Indkøbte varer from the shared list ([`decisions.md`](decisions.md)).
 - Never offers an MCP tool that deletes, clears or renames; the client's request path does not send a delete.
-- Never stores the MCP token, and never logs it, a Coop token, a login code or a pasted address: the integration's one log line names a tool and an error's type.
+- Never stores the MCP token, and never logs it, a Coop token, a login code or a pasted address. The logs carry
+  fixed reasons, an error's type and message, the host of a service that answered 401, and the fields of Coop's
+  error answer to a refused refresh (`error`, `error_description`, `error_hint`, `error_debug`) as Coop sent them,
+  up to 500 characters each.
 - Never accepts a Home Assistant login on the MCP server: only the MCP token opens it.
 - Never calls Coop in the background beyond the two scheduled reads, the list and the last receipt, each no more often than its interval allows.
 - Never hands an agent, the action or the sensor a receipt's member number, transaction or receipt numbers, payment lines or the store's address.

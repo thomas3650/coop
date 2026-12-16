@@ -381,6 +381,54 @@ async def test_an_unreadable_200_keeps_and_stores_its_new_refresh_token(
     assert _refreshes(fake) == 2
 
 
+async def test_a_kept_refresh_token_is_used_at_once_after_a_401(
+    http: aiohttp.ClientSession, config: RemoteConfiguration, fake: FakeCoop
+) -> None:
+    # The clock still counts the access token as valid; a 401 led to the unreadable refresh.
+    stored = Stored()
+    session, old = _session(http, config, fake, expired=False, stored=stored)
+    fake.omit_access_token = True
+    with pytest.raises(TemporaryFailure):
+        await session.refresh_after_401(old.access_token)
+    kept = stored.tokens[0].refresh_token
+    fake.omit_access_token = False
+    fake.requests.clear()
+    # The stale access token is not handed out again: the next call refreshes with the kept token.
+    access = await session.access_token()
+    assert access != old.access_token
+    assert fake.refresh_token_used(kept)
+    assert _refreshes(fake) == 1
+
+
+async def test_an_unreadable_200_repeating_the_old_refresh_token_stores_nothing(
+    http: aiohttp.ClientSession, config: RemoteConfiguration, fake: FakeCoop
+) -> None:
+    stored = Stored()
+    session, old = _session(http, config, fake, expired=True, stored=stored)
+    fake.fail_with = 200
+    fake.fail_body = {"refresh_token": old.refresh_token}
+    with pytest.raises(TemporaryFailure):
+        await session.access_token()
+    assert stored.tokens == []
+    assert session.tokens == old
+
+
+async def test_a_kept_refresh_token_that_cannot_be_stored_raises(
+    http: aiohttp.ClientSession, config: RemoteConfiguration, fake: FakeCoop
+) -> None:
+    async def broken(tokens: Tokens) -> None:
+        raise OSError("disk full")
+
+    access, refresh = fake.issue_tokens()
+    old = Tokens(access_token=access, refresh_token=refresh, expires_at=NOW - 1)
+    session = CoopSession(http, config, old, broken, clock=Clock())
+    fake.omit_access_token = True
+    with pytest.raises(OSError, match="disk full"):
+        await session.access_token()
+    # The session still holds the new refresh token: the old one is spent.
+    assert session.tokens.refresh_token != refresh
+
+
 async def test_an_unreadable_200_without_a_new_refresh_token_stores_nothing(
     http: aiohttp.ClientSession, config: RemoteConfiguration, fake: FakeCoop
 ) -> None:

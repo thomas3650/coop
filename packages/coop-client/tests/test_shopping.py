@@ -180,8 +180,8 @@ async def test_a_401_is_logged_naming_the_service_only(
     fake.revoke_access_tokens()
     with caplog.at_level(logging.WARNING, logger="coop_client"):
         await client.get_items(LIST)
-    service = urlsplit(config.shopping_list_base_url).netloc
-    assert f"Coop's {service} answered 401" in caplog.text
+    service = urlsplit(config.shopping_list_base_url).hostname
+    assert f"Coop's {service} answered 401;" in caplog.text
     assert str(LIST) not in caplog.text
     assert stale not in caplog.text
 

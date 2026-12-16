@@ -13,9 +13,9 @@ All notable changes to this project are documented in this file. The format is b
 - A refresh that Coop answers with 200 but in a shape the integration cannot read no longer drops
   the new refresh token in that answer: it is stored, and the next read refreshes with it. Before,
   the login could end at the next refresh.
-- A rejected refresh logs Coop's whole error text, including the specific reason that the
-  identity server adds after its generic text. Before, the log stopped at 200 characters, before
-  the reason.
+- A rejected refresh logs Coop's error text, up to 500 characters of each field, including the
+  specific reason that the identity server adds after its generic text. Before, the log stopped at
+  200 characters, before the reason.
 - A refresh that cannot reach Coop, and a refresh started because a Coop service answered 401,
   are logged at warning level. A failed read names which failure it was, not only its kind.
 - A pasted login address that ends an earlier login, not the current one, has its own message,

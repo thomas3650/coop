@@ -57,6 +57,10 @@ open throughout.
 5. **Third paste:** open the last link. It ends on an error page at an address starting with
    `https://mobile-app/auth-redirect`. Copy that whole address, paste it and submit, within a few
    minutes. If Coop refuses it, the dialog gives a new link to start the login again.
+
+   When the browser still remembers a Coop login, the first link may go straight to that
+   `https://mobile-app/auth-redirect` address: paste it at once. If the dialog says an address is
+   from an earlier login, close the dialog, start again, and open the new link in a private window.
 6. **The list:** if the Coop account has one shopping list, it is used. With several, choose the
    shared one.
 
