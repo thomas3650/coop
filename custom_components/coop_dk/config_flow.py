@@ -48,6 +48,7 @@ from .const import (
     CONF_ID_TOKEN,
     CONF_INSTALLATION_ID,
     CONF_LIST_ID,
+    CONF_LOGIN_REFUSED,
     CONF_SESSION_COOKIE,
     CONF_SESSION_EXPIRES_AT,
     DEFAULT_READ_INTERVAL,
@@ -235,6 +236,10 @@ class CoopConfigFlow(ConfigFlow, domain=DOMAIN):
                 # The attempt is spent; a new one starts from the email.
                 await self._end_email_login()
                 return self._email_form({"base": "cannot_connect"})
+            except Exception:
+                # Any other fault ends the attempt too, so a half-run one is never pasted into.
+                await self._end_email_login()
+                raise
             else:
                 await self._end_email_login()
                 return await self._logged_in(
@@ -337,9 +342,11 @@ class CoopConfigFlow(ConfigFlow, domain=DOMAIN):
         self._login_data = {CONF_EMAIL_OR_PHONE: self._email_or_phone, **email_login_data}
         if self.source == SOURCE_REAUTH:
             # The installation id, the list and the MCP token stay as they were; an earlier email
-            # login's keys go, unless this login brought new ones.
+            # login's keys go, unless this login brought new ones. The mark of a refused login
+            # goes in the same update, so the reload that follows reads again.
             entry = self._get_reauth_entry()
-            kept = {k: v for k, v in entry.data.items() if k not in _EMAIL_LOGIN_KEYS}
+            dropped = (*_EMAIL_LOGIN_KEYS, CONF_LOGIN_REFUSED)
+            kept = {k: v for k, v in entry.data.items() if k not in dropped}
             return self.async_update_reload_and_abort(
                 entry, data={**kept, **tokens_data(tokens), **self._login_data}
             )

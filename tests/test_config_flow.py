@@ -11,7 +11,15 @@ import aiohttp
 import probatio
 import pytest
 from coop_helpers import logged_in
-from fake_coop import CLIENT_ID, LIST_PATH, RECEIPT_PATH, REDIRECT_URI, FakeCoop, FakeList
+from fake_coop import (
+    CLIENT_ID,
+    LIST_PATH,
+    RECEIPT_PATH,
+    REDIRECT_URI,
+    FakeCoop,
+    FakeItem,
+    FakeList,
+)
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
@@ -26,6 +34,7 @@ from custom_components.coop_dk.const import (
     CONF_ID_TOKEN,
     CONF_INSTALLATION_ID,
     CONF_LIST_ID,
+    CONF_LOGIN_REFUSED,
     CONF_REFRESH_TOKEN,
     CONF_SESSION_COOKIE,
     CONF_SESSION_EXPIRES_AT,
@@ -371,6 +380,20 @@ def entry_for(
     )
 
 
+def a_list_of_one_item(fake: FakeCoop) -> None:
+    """The entries' list, 1002, at the fake, with one made-up item."""
+    fake.lists[1002] = FakeList(1002, "Opdigtet sommerhus", {3001: FakeItem(3001, "Testost")})
+
+
+async def reads_the_list_after_reloading(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """The reload that follows a re-login sets the entry up with the new data, and reads the list."""
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.state is ConfigEntryState.LOADED
+    coordinator = entry.runtime_data.coordinator
+    assert coordinator.last_update_success
+    assert [i.id for i in coordinator.data] == [3001]
+
+
 # What an earlier email login kept in the entry.
 EARLIER_EMAIL = "earlier.person@example.invalid"
 EARLIER_EMAIL_LOGIN: dict[str, Any] = {
@@ -480,6 +503,7 @@ async def test_the_whole_setup_by_email(
         pasted,
         exchange.form["code"],
         data[CONF_SESSION_COOKIE],
+        data[CONF_ID_TOKEN],
         data[CONF_ACCESS_TOKEN],
         data[CONF_REFRESH_TOKEN],
     ):
@@ -558,8 +582,13 @@ async def test_a_re_login_by_email_fills_in_the_kept_email(
     fake: FakeCoop,
     login_sessions: list[aiohttp.ClientSession],
 ) -> None:
-    entry = entry_for(fake, EARLIER_EMAIL_LOGIN, **{OPT_MCP_TOKEN_DIGEST: "ab" * 32})
+    entry = entry_for(
+        fake,
+        {**EARLIER_EMAIL_LOGIN, CONF_LOGIN_REFUSED: True},
+        **{OPT_MCP_TOKEN_DIGEST: "ab" * 32},
+    )
     entry.add_to_hass(hass)
+    a_list_of_one_item(fake)
     old = dict(entry.data)
     fake.login_pages = True
 
@@ -590,16 +619,22 @@ async def test_a_re_login_by_email_fills_in_the_kept_email(
     assert entry.data[CONF_EMAIL_OR_PHONE] == kept
     assert entry.data[CONF_LIST_ID] == 1002
     assert entry.data[CONF_INSTALLATION_ID] == INSTALLATION_ID
+    assert CONF_LOGIN_REFUSED not in entry.data
     assert entry.options == {OPT_MCP_TOKEN_DIGEST: "ab" * 32}
     assert fake.sent("GET", "/shopping-list") == []
-    await hass.async_block_till_done()
+    await reads_the_list_after_reloading(hass, entry)
 
 
 async def test_a_re_login_by_paste_back_drops_the_email_login_s_keys(
     hass: HomeAssistant, ha_http: aiohttp.ClientSession, fake: FakeCoop
 ) -> None:
-    entry = entry_for(fake, EARLIER_EMAIL_LOGIN, **{OPT_MCP_TOKEN_DIGEST: "ab" * 32})
+    entry = entry_for(
+        fake,
+        {**EARLIER_EMAIL_LOGIN, CONF_LOGIN_REFUSED: True},
+        **{OPT_MCP_TOKEN_DIGEST: "ab" * 32},
+    )
     entry.add_to_hass(hass)
+    a_list_of_one_item(fake)
     result = await entry.start_reauth_flow(hass)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     result = await type_email(hass, result["flow_id"])
@@ -611,8 +646,9 @@ async def test_a_re_login_by_paste_back_drops_the_email_login_s_keys(
     assert entry.data[CONF_EMAIL_OR_PHONE] == EMAIL
     assert entry.data[CONF_LIST_ID] == 1002
     assert entry.data[CONF_INSTALLATION_ID] == INSTALLATION_ID
+    assert CONF_LOGIN_REFUSED not in entry.data
     assert entry.options == {OPT_MCP_TOKEN_DIGEST: "ab" * 32}
-    await hass.async_block_till_done()
+    await reads_the_list_after_reloading(hass, entry)
 
 
 @pytest.mark.parametrize(
@@ -786,6 +822,35 @@ async def test_coop_unreachable_while_finishing_spends_the_attempt(
     assert result["step_id"] == "email_login"
     assert len(login_sessions) == 2
     assert not login_sessions[1].closed
+
+
+async def test_an_unexpected_fault_while_finishing_ends_the_attempt(
+    hass: HomeAssistant,
+    ha_http: aiohttp.ClientSession,
+    fake: FakeCoop,
+    login_sessions: list[aiohttp.ClientSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    finishes: list[str] = []
+
+    async def faulty(*args: Any, **kwargs: Any) -> None:
+        finishes.append("called")
+        raise RuntimeError("a fault that is not Coop's (made up)")
+
+    result = await start_email_login(hass, fake)
+    pasted = await owner_approves(ha_http, result["description_placeholders"]["link"])
+    monkeypatch.setattr(config_flow, "finish_email_login", faulty)
+    with pytest.raises(RuntimeError):
+        await paste(hass, result["flow_id"], pasted)
+    assert login_sessions[0].closed
+    assert finishes == ["called"]
+
+    # Home Assistant keeps the flow on its step; the spent attempt is not pasted into again.
+    fake.requests.clear()
+    with pytest.raises(AssertionError):
+        await paste(hass, result["flow_id"], pasted)
+    assert finishes == ["called"]
+    assert fake.requests == []
 
 
 async def test_an_abandoned_login_closes_its_session(

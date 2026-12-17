@@ -248,6 +248,33 @@ async def test_a_refused_refresh_asks_for_login_and_stops_calls(
     assert recorder.login_needed == 1
 
 
+async def test_a_hub_that_starts_refused_sends_nothing(
+    http: aiohttp.ClientSession, config_url: str, fake: FakeCoop, recorder: Recorder
+) -> None:
+    hub = Hub(
+        http,
+        config_url,
+        logged_in(fake),
+        1001,
+        store_tokens=recorder.store,
+        on_login_needed=recorder.needs_login,
+        login_needed=True,
+    )
+    assert hub.login_needed
+    with pytest.raises(LoginNeeded):
+        await hub.get_list()
+    with pytest.raises(LoginNeeded):
+        await hub.add_items(["Testost"])
+    with pytest.raises(LoginNeeded):
+        await hub.last_receipt()
+    with pytest.raises(LoginNeeded):
+        await hub.list_receipts_since(datetime(2026, 1, 1, tzinfo=COPENHAGEN))
+    # Not even the remote configuration is fetched.
+    assert fake.requests == []
+    # The hub does not ask for the re-login itself: Home Assistant opens it when a read fails.
+    assert recorder.login_needed == 0
+
+
 async def test_a_listener_hears_every_read(hub: Hub, fake: FakeCoop) -> None:
     heard: list[list[int]] = []
     hub.add_list_listener(lambda items: heard.append([i.id for i in items]))

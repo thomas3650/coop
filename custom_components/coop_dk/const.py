@@ -25,6 +25,9 @@ CONF_EMAIL_OR_PHONE = "email_or_phone"
 CONF_ID_TOKEN = "id_token"  # noqa: S105 - a key name
 CONF_SESSION_COOKIE = "session_cookie"
 CONF_SESSION_EXPIRES_AT = "session_expires_at"
+# True once Coop has refused the refresh token: from then on nothing is sent to Coop, across
+# restarts and reloads, until the owner logs in again, which removes it.
+CONF_LOGIN_REFUSED = "login_refused"
 
 # The config entry's options: the SHA-256 hex digest of the MCP token, when one exists.
 OPT_MCP_TOKEN_DIGEST = "mcp_token_sha256"  # noqa: S105 - a key name

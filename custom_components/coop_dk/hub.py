@@ -75,7 +75,10 @@ class Hub:
         *,
         store_tokens: Callable[[Tokens], Awaitable[None]],
         on_login_needed: Callable[[], None],
+        login_needed: bool = False,
     ) -> None:
+        """`login_needed` starts the hub as a refused refresh leaves it: every operation raises
+        `LoginNeeded` and nothing is sent to Coop, not even for the remote configuration."""
         self._http = http
         self._config_url = config_url
         self._tokens = tokens
@@ -84,7 +87,7 @@ class Hub:
         self._on_login_needed = on_login_needed
         self._lock = asyncio.Lock()
         self._clients: _Clients | None = None
-        self._login_needed = False
+        self._login_needed = login_needed
         self._last_items: list[Item] | None = None
         self._summaries: dict[str, ReceiptSummary] = {}
         self._receipts: OrderedDict[str, ParsedReceipt] = OrderedDict()
@@ -123,8 +126,9 @@ class Hub:
             try:
                 return await operation(await self._connect())
             except RefreshRefused:
-                # From here on nothing is sent to Coop until the owner has logged in again,
-                # which reloads the integration with a new hub.
+                # From here on nothing is sent to Coop until the owner has logged in again.
+                # `on_login_needed` keeps that across restarts and reloads too; the re-login
+                # reloads the integration with a new hub.
                 self._login_needed = True
                 self._on_login_needed()
                 raise LoginNeeded from None

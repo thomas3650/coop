@@ -15,6 +15,7 @@ from .const import (
     CONF_ACCESS_TOKEN,
     CONF_EXPIRES_AT,
     CONF_LIST_ID,
+    CONF_LOGIN_REFUSED,
     CONF_REFRESH_TOKEN,
     DOMAIN,
 )
@@ -60,13 +61,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: CoopConfigEntry) -> bool
     entities.
 
     A failed first read leaves the entry loaded and the entities unavailable until the next read;
-    raising here instead would have Home Assistant retry the setup on its own.
+    raising here instead would have Home Assistant retry the setup on its own. An entry whose
+    refresh Coop refused gives a hub that sends nothing: its first reads fail and Home Assistant
+    opens the re-login.
     """
 
     async def store_tokens(tokens: Tokens) -> None:
         hass.config_entries.async_update_entry(entry, data={**entry.data, **tokens_data(tokens)})
 
     def login_needed() -> None:
+        # Kept in the entry, so a restart or reload does not send the refused token again.
+        hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_LOGIN_REFUSED: True})
         entry.async_start_reauth(hass)
 
     data = entry.data
@@ -81,6 +86,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: CoopConfigEntry) -> bool
         data[CONF_LIST_ID],
         store_tokens=store_tokens,
         on_login_needed=login_needed,
+        login_needed=data.get(CONF_LOGIN_REFUSED, False),
     )
     coordinator = CoopCoordinator(hass, entry, hub)
     receipt_coordinator = CoopReceiptCoordinator(hass, entry, hub)

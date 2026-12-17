@@ -5,7 +5,8 @@ from typing import Any
 import pytest
 from coop_helpers import logged_in
 from fake_coop import LIST_PATH, RECEIPT_PATH, FakeCoop
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
+from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -18,6 +19,7 @@ from custom_components.coop_dk.const import (
     CONF_EXPIRES_AT,
     CONF_INSTALLATION_ID,
     CONF_LIST_ID,
+    CONF_LOGIN_REFUSED,
     CONF_REFRESH_TOKEN,
     DOMAIN,
     OPT_MCP_TOKEN_DIGEST,
@@ -79,3 +81,68 @@ async def test_loading_an_entry_reads_the_list_and_the_last_receipt_once(
     await hass.async_block_till_done(wait_background_tasks=True)
     assert state_of(entry) is ConfigEntryState.NOT_LOADED
     assert fake.requests == []
+
+
+# The entities a loaded entry has.
+ENTITIES = ("todo.coop_shared_list", "sensor.coop_last_receipt")
+
+
+def entry_for(fake: FakeCoop, *, expires_in: float = 3600, **extra: Any) -> MockConfigEntry:
+    held = logged_in(fake, expires_in=expires_in)
+    return MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_INSTALLATION_ID: "TestInstallation0000001",
+            CONF_ACCESS_TOKEN: held.access_token,
+            CONF_REFRESH_TOKEN: held.refresh_token,
+            CONF_EXPIRES_AT: held.expires_at,
+            CONF_LIST_ID: 1001,
+            **extra,
+        },
+    )
+
+
+def re_login_flows(hass: HomeAssistant) -> list[str]:
+    return [
+        f["context"]["source"] for f in hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    ]
+
+
+async def test_a_refused_refresh_is_kept_in_the_entry(
+    hass: HomeAssistant, ha_http: Any, fake: FakeCoop
+) -> None:
+    fake.refresh_error = "invalid_grant"
+    entry = entry_for(fake, expires_in=-1)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.data[CONF_LOGIN_REFUSED] is True
+    assert re_login_flows(hass) == [SOURCE_REAUTH]
+
+
+async def test_an_entry_kept_refused_sends_nothing_across_setup_and_reload(
+    hass: HomeAssistant, ha_http: Any, fake: FakeCoop
+) -> None:
+    entry = entry_for(fake, **{CONF_LOGIN_REFUSED: True})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert state_of(entry) is ConfigEntryState.LOADED
+    assert fake.requests == []
+    assert entry.runtime_data.hub.login_needed
+    for entity_id in ENTITIES:
+        state = hass.states.get(entity_id)
+        assert state is not None
+        assert state.state == STATE_UNAVAILABLE
+    assert re_login_flows(hass) == [SOURCE_REAUTH]
+
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert state_of(entry) is ConfigEntryState.LOADED
+    assert fake.requests == []
+    for entity_id in ENTITIES:
+        state = hass.states.get(entity_id)
+        assert state is not None
+        assert state.state == STATE_UNAVAILABLE
+    assert re_login_flows(hass) == [SOURCE_REAUTH]
+    assert entry.data[CONF_LOGIN_REFUSED] is True
