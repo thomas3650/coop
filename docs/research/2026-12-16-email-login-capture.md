@@ -105,3 +105,27 @@ the web view, and no page was shown.
 The export's 677 files were scanned for the login's new fields: `emailOrPhone`, `full_name_masked`,
 `login_hint` and `id_token_hint` were masked wherever they appeared, and no email address was found. The files
 were not read one by one.
+
+## The dev test on 2026-12-17
+
+Version 0.4.0's email login, run from a dev Home Assistant (Python's aiohttp, sending the web view's
+user agent and headers in the captured order) on the owner's yes:
+
+| Hop | From | Answer |
+|---|---|---|
+| `GET auth…/oauth2/auth` | Home Assistant | 302 to `idp…/api/web/v1/session`, as captured |
+| `GET idp…/api/web/v1/session` | Home Assistant | 302 to the login page, as captured |
+| `GET idp…/ui/login/coopdk-login` | Home Assistant | **403**, 1484 bytes of HTML titled "Service unavailable", an `x-azure-ref` header, in about 10 ms; the same with `Accept-Encoding` set to the captured `gzip, deflate` |
+| The login page, the email, MitID | The owner's Chrome | As captured |
+| `GET auth…/oauth2/auth` with `login_verifier` | Home Assistant | 302 to `idp…/identity/account/consent`, as captured |
+| `GET idp…/identity/account/consent` | Home Assistant | **403**, the same block page |
+
+In the app's silent re-login the app's own native client (user agent `Dalvik/2.1.0 …`,
+`Accept-Encoding: gzip`) sends the same consent hop and gets 302. So the edge tells clients apart,
+not paths alone; what it reads (the user agent against the connection's own fingerprint, or
+something else) is not known. Making Home Assistant pass as another client to get through was not
+tried: it would mean getting past Coop's bot protection.
+
+What follows: Home Assistant cannot walk the login's pages, so the email login and the silent
+re-login are not built, and Home Assistant keeps the paste-back login, whose pages the owner's
+browser loads. Run the same day, the paste-back login worked from the dev Home Assistant.

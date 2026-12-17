@@ -1,5 +1,7 @@
 # The email login: implementation plan
 
+**Status:** built and released in 0.4.0; withdrawn in 0.4.1, since Coop's edge refuses Home Assistant on the login's pages ([the dev test](../../research/2026-12-16-email-login-capture.md#the-dev-test-on-2026-12-17)). What 0.4.1 keeps: a refused login stays refused across restarts and reloads.
+
 > **For agentic workers:** dispatch the project's `implementer`, `task-reviewer` and `full-reviewer` from
 > `.agents/agents/` ([way-of-working §5](../../way-of-working.md#5-agents-and-reviews)). Steps use checkbox
 > (`- [ ]`) syntax; tick only steps actually performed.

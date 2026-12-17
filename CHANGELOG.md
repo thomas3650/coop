@@ -6,6 +6,15 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-17
+
+### Removed
+
+- The email login: Coop's edge refuses Home Assistant on the login's pages, so every email login
+  fell back to the paste-back login after a refused request. Setup and re-login go straight to the
+  paste-back login again, as in 0.3.3. What 0.4.0's email login kept in the config entry is removed
+  at the next re-login.
+
 ## [0.4.0] - 2026-12-17
 
 ### Added

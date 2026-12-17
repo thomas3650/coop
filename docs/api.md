@@ -204,6 +204,11 @@ in its web view, at a login (measured 2026-12-16, app 26.12.0).
 `Sec-Fetch-Mode: cors` and `Accept-Language: da-DK`, with no cookie and no
 anti-forgery token; no bot check runs on the login page (measured 2026-12-16, app
 26.12.0, [the email step](research/2026-12-16-email-login-capture.md#the-email-step)).
+Coop's edge in front of this host refuses a client that is not a browser: a Python client
+sending the web view's headers got **403** with an Azure block page on the login page and on
+`identity/account/consent`, while `api/web/v1/session` answered it as it answers the app
+(measured 2026-12-17, [the dev test](research/2026-12-16-email-login-capture.md#the-dev-test-on-2026-12-17)).
+So only a browser can walk the login's pages; Home Assistant uses the paste-back login.
 
 ## POST oauth2/token
 

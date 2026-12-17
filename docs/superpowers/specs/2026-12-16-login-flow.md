@@ -1,6 +1,6 @@
 # The login flow — design
 
-**Status:** approved by the owner, 2026-12-16. **Issue:** #53. **Builds on:** the paste-back login of the
+**Status:** approved by the owner, 2026-12-16; built as the email login in 0.4.0 and withdrawn in 0.4.1, because Coop's edge refuses Home Assistant on the login's pages ([the dev test](../../research/2026-12-16-email-login-capture.md#the-dev-test-on-2026-12-17)). The silent re-login is not built, for the same reason. **Issue:** #53. **Builds on:** the paste-back login of the
 [Home Assistant and MCP server spec](2026-12-05-home-assistant-and-mcp-server.md), and the login's
 diagnostics in #52. **Serves:** [R-SETUP-1](../../requirements.md#r-setup-1) (changed, below),
 [R-ACCOUNT-1](../../requirements.md#r-account-1), [R-ACCOUNT-2](../../requirements.md#r-account-2), and a new

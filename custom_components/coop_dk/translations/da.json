@@ -5,26 +5,6 @@
         "title": "Forbind til Coop",
         "description": "Home Assistant kunne ikke læse Coop-appens konfiguration. Indsend for at prøve igen."
       },
-      "email": {
-        "title": "Log ind hos Coop",
-        "description": "Home Assistant starter Coops login med din e-mail eller dit telefonnummer, og du godkender det med MitID.",
-        "data": {
-          "email_or_phone": "E-mail eller telefon"
-        },
-        "data_description": {
-          "email_or_phone": "Den e-mail eller det telefonnummer, du logger ind hos Coop med."
-        }
-      },
-      "email_login": {
-        "title": "Godkend med MitID",
-        "description": "1. [Åbn MitID-login]({link}) i din browser, og godkend det i MitID-appen.\n2. Du ender på en Coop-side, der beder om at åbne appen. Kopiér sidens adresse fra adresselinjen, indsæt den herunder og indsend inden for 30 minutter.",
-        "data": {
-          "address": "Adresse fra browseren"
-        },
-        "data_description": {
-          "address": "Hele adressen fra browserens adresselinje."
-        }
-      },
       "login": {
         "title": "Log ind hos Coop",
         "description": "Login kræver tre indsætninger. Hold denne dialog åben; linket åbner i en ny fane.\n\n1. [Åbn Coops login]({link}) og indtast din e-mail eller dit telefonnummer.\n2. Coop viser **Log ind med MitID**. **Før du trykker Fortsæt**, kopierer du sidens adresse fra adresselinjen, indsætter den herunder og indsender.\n\nHvis linket i stedet straks ender på en fejlside med en adresse, der starter med `https://mobile-app/auth-redirect`, har Coop husket dit login: kopiér hele adressen, indsæt den herunder og indsend.",
@@ -59,8 +39,6 @@
     },
     "error": {
       "cannot_connect": "Kunne ikke nå Coop, eller Coop gav et svar, der ikke blev forstået. Prøv igen senere.",
-      "bad_email": "Skriv den e-mail eller det telefonnummer, du logger ind hos Coop med.",
-      "email_login_unavailable": "Login med e-mail kunne ikke bruges denne gang. Log i stedet ind trin for trin herunder.",
       "bad_address": "Denne adresse fortsætter ikke dette login. Indsæt hele adressen fra browserens adresselinje. Hvis det bliver ved med at fejle, så luk dialogen og start forfra.",
       "earlier_login": "Denne adresse afslutter et tidligere login, ikke dette; browseren har måske husket et ældre Coop-login. Luk dialogen, start forfra, og åbn det nye link i et privat vindue.",
       "code_refused": "Coop afviste login; det har måske taget for lang tid. Åbn det nye link herunder og log ind igen.",

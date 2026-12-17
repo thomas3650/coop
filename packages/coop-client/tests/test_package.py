@@ -7,7 +7,6 @@ import coop_client
 PUBLISHED = {
     "BadRedirectAddress": "coop_client.errors",
     "EarlierLoginAddress": "coop_client.errors",
-    "EmailLoginUnavailable": "coop_client.errors",
     "CoopError": "coop_client.errors",
     "NotFound": "coop_client.errors",
     "RefreshRefused": "coop_client.errors",
@@ -23,10 +22,6 @@ PUBLISHED = {
     "finish_login": "coop_client.login",
     "new_installation_id": "coop_client.login",
     "read_pasted_address": "coop_client.login",
-    "EmailLogin": "coop_client.email_login",
-    "EmailLoginResult": "coop_client.email_login",
-    "start_email_login": "coop_client.email_login",
-    "finish_email_login": "coop_client.email_login",
     "CoopSession": "coop_client.session",
     "Item": "coop_client.shopping",
     "ShoppingList": "coop_client.shopping",
