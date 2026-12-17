@@ -126,6 +126,6 @@ not paths alone; what it reads (the user agent against the connection's own fing
 something else) is not known. Making Home Assistant pass as another client to get through was not
 tried: it would mean getting past Coop's bot protection.
 
-What follows: Home Assistant cannot walk the login's pages, so the email login and the silent
-re-login are not built, and Home Assistant keeps the paste-back login, whose pages the owner's
+What follows: Home Assistant cannot walk the login's pages, so the email login is removed and
+the silent re-login is not built, and Home Assistant keeps the paste-back login, whose pages the owner's
 browser loads. Run the same day, the paste-back login worked from the dev Home Assistant.

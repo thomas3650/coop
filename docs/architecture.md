@@ -55,7 +55,7 @@ versioned.
 | Data | Where | Owned by | Personal data |
 | --- | --- | --- | --- |
 | Owner's Coop credentials | `.env` locally (gitignored) | [The owner](domain-language.md#dl-owner) | Yes |
-| Coop access and refresh tokens, [installation id](domain-language.md#dl-installation-id), chosen list | Home Assistant config entry's data, on the Home Assistant that holds the login | Home Assistant integration | Yes |
+| Coop access and refresh tokens, [installation id](domain-language.md#dl-installation-id), chosen list, whether a refresh was refused; until the next re-login, what version 0.4.0's email login kept ([security](security.md#secrets)) | Home Assistant config entry's data, on the Home Assistant that holds the login | Home Assistant integration | Yes |
 | MCP token | Only its SHA-256 fingerprint, in the config entry's options; the token itself is shown once and never stored | Home Assistant integration | No |
 | Read interval, receipt interval | The config entry's options | Home Assistant integration | No |
 | Shared list items | Coop's shopping-list service; the hub holds the last read in memory, to check an item id, and never answers a tool from it; the to-do entity shows the last read until the next | Coop | Yes |

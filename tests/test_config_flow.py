@@ -342,6 +342,7 @@ async def test_a_relogin_clears_the_refused_mark_and_the_email_login_s_leftovers
     assert CONF_LOGIN_REFUSED not in entry.data
     assert not set(EMAIL_LOGIN_KEYS) & set(entry.data)
     assert entry.data[CONF_LIST_ID] == 1002
+    assert entry.data[CONF_INSTALLATION_ID] == INSTALLATION_ID
     # The reload that follows the re-login reads the list again.
     assert entry.state is ConfigEntryState.LOADED
     assert fake.sent("GET", LIST_PATH) != []
