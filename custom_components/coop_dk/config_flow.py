@@ -40,6 +40,7 @@ from homeassistant.helpers.selector import (
     SelectSelector,
     SelectSelectorConfig,
 )
+from homeassistant.util.ssl import get_default_context
 
 from . import const, tokens_data
 from .const import (
@@ -108,9 +109,15 @@ def _login_session() -> aiohttp.ClientSession:
     User-Agent ahead of the headers the client sends, so the login would not send the headers in
     the order the app's web view sends them; and their redirect check looks up the host of every
     redirect, the login's end address `mobile-app` included. This session adds no header of its
-    own, and Coop's login cookies stay in it until it is closed.
+    own, and Coop's login cookies stay in it until it is closed, with its connector.
+
+    It trusts the certificates Home Assistant's own sessions trust: Home Assistant's default
+    client SSL context, the one its shared session's verifying connector uses.
     """
-    return aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar())
+    return aiohttp.ClientSession(
+        connector=aiohttp.TCPConnector(ssl=get_default_context()),
+        cookie_jar=aiohttp.CookieJar(),
+    )
 
 
 class CoopConfigFlow(ConfigFlow, domain=DOMAIN):

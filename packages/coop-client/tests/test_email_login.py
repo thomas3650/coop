@@ -486,6 +486,44 @@ def _requery(where: Hop, **override: str) -> Tamper:
     return change
 
 
+def _twice(where: Hop, key: str) -> Tamper:
+    """Repeat a parameter of the Location's query with the same value."""
+
+    def change(request: web.Request, response: web.StreamResponse) -> None:
+        if where(request):
+            location = response.headers["Location"]
+            again = urlencode({key: _query(location)[key]})
+            response.headers["Location"] = f"{location}&{again}"
+
+    return change
+
+
+def _repath(where: Hop, path: str) -> Tamper:
+    """Send the Location to another path, keeping its origin and query."""
+
+    def change(request: web.Request, response: web.StreamResponse) -> None:
+        if where(request):
+            response.headers["Location"] = _swap(response.headers["Location"], path=path)
+
+    return change
+
+
+def _empty_cookie(where: Hop, name: str) -> Tamper:
+    """Set the cookie with an empty value, keeping a valid Max-Age."""
+
+    def change(request: web.Request, response: web.StreamResponse) -> None:
+        if where(request):
+            del response.cookies[name]
+            response.headers.add("Set-Cookie", f"{name}=; Max-Age=63072000; Path=/oauth2")
+
+    return change
+
+
+def _https(base: str) -> str:
+    """The same host and port, over https: only the scheme differs."""
+    return "https://" + base.removeprefix("http://")
+
+
 AUTHORIZE = _at("/oauth2/auth")
 SESSION = _at("/api/web/v1/session")
 PAGE = _at("/ui/login/coopdk-login")
@@ -572,7 +610,22 @@ START_CASES = [
         AUTHORIZE,
         tamper=lambda b: _relocate(AUTHORIZE, f"{b}/api/web/v1/session"),
     ),
+    StartCase(
+        "authorize_other_scheme",
+        AUTHORIZE,
+        tamper=lambda b: _reorigin(AUTHORIZE, _https(b)),
+    ),
+    StartCase(
+        "authorize_challenge_twice",
+        AUTHORIZE,
+        tamper=lambda b: _twice(AUTHORIZE, "login_challenge"),
+    ),
     StartCase("session_status", SESSION, tamper=lambda b: _restatus(SESSION, 200)),
+    StartCase(
+        "session_challenge_twice",
+        SESSION,
+        tamper=lambda b: _twice(SESSION, "login_challenge"),
+    ),
     StartCase(
         "session_elsewhere",
         SESSION,
@@ -690,6 +743,16 @@ FINISH_CASES = [
         lambda b: _relocate(RETURNED, f"{b}/identity/account/consent"),
     ),
     FinishCase(
+        "returned_challenge_twice",
+        RETURNED,
+        lambda b: _twice(RETURNED, "consent_challenge"),
+    ),
+    FinishCase(
+        "empty_session_cookie",
+        RETURNED,
+        lambda b: _empty_cookie(RETURNED, SESSION_COOKIE),
+    ),
+    FinishCase(
         "no_session_cookie",
         RETURNED,
         lambda b: _drop_cookie(RETURNED, SESSION_COOKIE),
@@ -714,6 +777,21 @@ FINISH_CASES = [
         "consent_elsewhere",
         CONSENT,
         lambda b: _reorigin(CONSENT, ELSEWHERE),
+    ),
+    FinishCase(
+        "consent_other_path",
+        CONSENT,
+        lambda b: _repath(CONSENT, "/oauth2/other"),
+    ),
+    FinishCase(
+        "consent_other_scheme",
+        CONSENT,
+        lambda b: _reorigin(CONSENT, _https(b)),
+    ),
+    FinishCase(
+        "consent_verifier_twice",
+        CONSENT,
+        lambda b: _twice(CONSENT, "consent_verifier"),
     ),
     FinishCase(
         "consent_other_state",

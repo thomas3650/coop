@@ -34,7 +34,7 @@ def test_an_earlier_login_s_address_is_a_bad_redirect_address() -> None:
 
 
 def test_an_unavailable_email_login_is_neither_a_bad_address_nor_temporary() -> None:
-    # The caller offers the paste-back login for it, so it must not be caught as either.
+    # It means the client stopped the attempt: not a paste to correct, nor a failure that passes.
     assert not issubclass(EmailLoginUnavailable, BadRedirectAddress)
     assert not issubclass(EmailLoginUnavailable, TemporaryFailure)
 

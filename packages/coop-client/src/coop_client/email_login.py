@@ -6,8 +6,11 @@ the owner pastes after MitID, follows the login's return, its consent and its fi
 without loading that redirect, and exchanges the code.
 
 Every hop is sent without following redirects; each `Location` is checked before it is followed.
-Any answer the login does not expect ends it at once with EmailLoginUnavailable: nothing is
-retried and nothing more is sent.
+Any answer the login does not expect ends it at once with EmailLoginUnavailable, and nothing more
+is sent. The client sends each request once. aiohttp itself may send a GET a second time, once,
+when the connection fails before the answer arrives (its client.py resends idempotent requests,
+never a POST); if Coop refuses a verifier sent twice, that answer ends the login like any other
+it does not expect.
 """
 
 from __future__ import annotations
@@ -30,9 +33,10 @@ from .login import (
     MITID_HAND_OFF_PATH,
     Code,
     LoginRequest,
-    _read,
     begin_login,
     exchange_code,
+    one_value,
+    read_final_redirect,
     read_hand_back,
 )
 from .tokens import Tokens, tokens_from_answer
@@ -176,15 +180,9 @@ async def _send(
         ) from None
 
 
-def _one(query: dict[str, list[str]], key: str) -> str | None:
-    values = query.get(key)
-    if values is None or len(values) != 1 or not values[0]:
-        return None
-    return values[0]
-
-
 def _redirect(answer: _Answer, statuses: tuple[int, ...], step: str) -> SplitResult:
     """The answer's `Location`, resolved against the request, if the status is a redirect."""
+    # The destination checks guard: a missing Location resolves to the request's own address.
     if answer.status not in statuses or answer.location is None:
         raise _unavailable(step)
     return urlsplit(urljoin(answer.url, answer.location))
@@ -197,7 +195,7 @@ def _at(found: SplitResult, origin: str, path: str) -> bool:
 
 def _param(found: SplitResult, key: str, step: str) -> str:
     """The one value of `key` in the address's query."""
-    value = _one(parse_qs(found.query, keep_blank_values=True), key)
+    value = one_value(parse_qs(found.query, keep_blank_values=True), key)
     if value is None:
         raise _unavailable(step)
     return value
@@ -348,7 +346,8 @@ async def finish_email_login(
     tokens = tokens_from_answer(token_answer, now())
     id_token = token_answer.get("id_token") if isinstance(token_answer, dict) else None
     if not isinstance(id_token, str) or not id_token:
-        # The tokens were minted but are dropped: nothing is stored and nothing is retried.
+        # The tokens were minted but are dropped: nothing is stored, and the code is not sent
+        # again.
         raise _unavailable("the code exchange")
     return EmailLoginResult(
         tokens=tokens,
@@ -374,11 +373,7 @@ def _code(
 ) -> Code:
     """The code in the final redirect, which is never loaded; its state must be this login's."""
     try:
-        _, result = _read(config, request, found.geturl(), unwrap=False)
+        return read_final_redirect(config, request, found.geturl())
     except BadRedirectAddress:
         # Coop's own answer, not the owner's paste: the login cannot go on.
         raise _unavailable(step) from None
-    if not isinstance(result, Code):
-        # An address of the login, but not its end.
-        raise _unavailable(step)
-    return result

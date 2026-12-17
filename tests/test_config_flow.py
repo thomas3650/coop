@@ -15,6 +15,7 @@ from fake_coop import CLIENT_ID, LIST_PATH, RECEIPT_PATH, REDIRECT_URI, FakeCoop
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
+from homeassistant.util import ssl as ssl_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.coop_dk import config_flow, const
@@ -219,6 +220,19 @@ async def test_the_login_s_own_session_adds_no_header_and_keeps_its_own_cookies(
     finally:
         await first.close()
         await second.close()
+
+
+async def test_the_login_s_own_session_trusts_what_home_assistant_s_sessions_trust(
+    hass: HomeAssistant,
+) -> None:
+    session = config_flow._login_session()
+    connector = session.connector
+    assert isinstance(connector, aiohttp.TCPConnector)
+    # aiohttp keeps the context it was given as it is; it has no public reader for it.
+    assert connector._ssl is ssl_util.get_default_context()
+    assert session.connector_owner
+    await session.close()
+    assert connector.closed
 
 
 async def test_an_unreachable_configuration_offers_a_retry(

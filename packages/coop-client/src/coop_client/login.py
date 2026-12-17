@@ -15,7 +15,7 @@ import time
 from base64 import urlsafe_b64encode
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Literal
 from urllib.parse import SplitResult, parse_qs, urlencode, urlsplit
 
 import aiohttp
@@ -93,7 +93,7 @@ def begin_login(config: RemoteConfiguration, installation_id: str) -> LoginReque
     return LoginRequest(url=url, state=state, nonce=nonce, code_verifier=verifier)
 
 
-def _one(query: dict[str, list[str]], key: str) -> str | None:
+def one_value(query: dict[str, list[str]], key: str) -> str | None:
     """The parameter's value if it appears exactly once and is not empty."""
     values = query.get(key)
     if values is None or len(values) != 1 or not values[0]:
@@ -138,6 +138,18 @@ def read_hand_back(
     return found.url
 
 
+def read_final_redirect(config: RemoteConfiguration, login: LoginRequest, address: str) -> Code:
+    """The code in the login's final redirect, as Coop answered it, if it is this login's end.
+
+    Unlike a pasted address, a login page that links on is not followed: only the end itself
+    gives the code. Any other address is BadRedirectAddress. It never sends anything.
+    """
+    _, found = _read(config, login, address, unwrap=False)
+    if not isinstance(found, Code):
+        raise _bad("this address is not the login's end")
+    return found
+
+
 def _read(
     config: RemoteConfiguration,
     login: LoginRequest,
@@ -160,8 +172,8 @@ def _read(
             raise _bad("the login ended with an error; start again")
         if not parts.query and "code=" in parts.fragment:
             raise _bad("the address carries its code after a #, not after a ?")
-        _check_state(_one(query, "state"), login, "the address")
-        code = _one(query, "code")
+        _check_state(one_value(query, "state"), login, "the address")
+        code = one_value(query, "code")
         if code is None:
             raise _bad("the address carries no code")
         return "end", Code(code)
@@ -171,7 +183,7 @@ def _read(
         MITID_HAND_OFF_HOST,
         MITID_HAND_OFF_PATH,
     ):
-        target = _one(query, "url") or ""
+        target = one_value(query, "url") or ""
         found = urlsplit(target)
         if (found.scheme, found.netloc) != (login_page.scheme, login_page.netloc):
             raise _bad("the MitID hand-off points somewhere unexpected")
@@ -179,12 +191,12 @@ def _read(
 
     if (parts.scheme, parts.netloc, parts.path) == (APP_SCHEME, "callback", "/mitid-result"):
         return "hand_back", OpenNext(
-            _checked_return_url(config, login, _one(query, "returnUrl") or "")
+            _checked_return_url(config, login, one_value(query, "returnUrl") or "")
         )
 
     if unwrap and (parts.scheme, parts.netloc) == (login_page.scheme, login_page.netloc):
         # A login page that links on to one of the hand-backs above: follow what it hands on.
-        inner = _one(query, "redirect_url")
+        inner = one_value(query, "redirect_url")
         if inner is not None:
             return _read(config, login, inner, unwrap=False, login_page_origin=login_page_origin)
 
@@ -222,12 +234,12 @@ def _checked_return_url(config: RemoteConfiguration, login: LoginRequest, url: s
         raise _bad("the hand-back does not return to the login")
     query = parse_qs(found.query, keep_blank_values=True)
     if (
-        _one(query, "client_id") != config.client_id
-        or _one(query, "redirect_uri") != config.redirect_uri
+        one_value(query, "client_id") != config.client_id
+        or one_value(query, "redirect_uri") != config.redirect_uri
     ):
         raise _bad("the hand-back is not this login's; start again")
-    _check_state(_one(query, "state"), login, "the hand-back")
-    if _one(query, "login_verifier") is None:
+    _check_state(one_value(query, "state"), login, "the hand-back")
+    if one_value(query, "login_verifier") is None:
         raise _bad("the hand-back carries no login verifier")
     return url
 
@@ -246,7 +258,7 @@ async def finish_login(
 
 async def exchange_code(
     http: aiohttp.ClientSession, config: RemoteConfiguration, login: LoginRequest, code: Code
-) -> Any:
+) -> object:
     """Exchange the code; the token endpoint's 200 answer, not yet read."""
     form = {
         "grant_type": "authorization_code",

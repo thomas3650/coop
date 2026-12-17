@@ -40,8 +40,9 @@ class EarlierLoginAddress(BadRedirectAddress):
 
 
 class EmailLoginUnavailable(CoopError):
-    """Coop answered something the email login does not expect; the attempt ended at once.
+    """Coop answered something the email login does not expect, and the client stopped the attempt
+    there: it sent nothing after that answer.
 
-    Nothing is retried. The caller offers the paste-back login instead. The message is fixed text
-    naming the step, never a value from the answer or the request.
+    It is neither a bad paste nor a passing failure. The message is fixed text naming the step,
+    never a value from the answer or the request.
     """
