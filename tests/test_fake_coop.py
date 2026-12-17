@@ -15,6 +15,7 @@ from fake_coop import (
     REDIRECT_URI,
     SESSION_COOKIE,
     FakeCoop,
+    RecordedRequest,
     challenge_of,
 )
 from yarl import URL
@@ -358,7 +359,9 @@ async def test_the_login_pages_lead_to_a_code(
 
     assert set(first_cookies) == {LOGIN_CSRF_COOKIE}
     assert set(second_cookies) == {SESSION_COOKIE, CONSENT_CSRF_COOKIE}
-    session_value = web_view.cookie_jar.filter_cookies(URL(base))[SESSION_COOKIE].value
+    session_value = web_view.cookie_jar.filter_cookies(URL(f"{base}/oauth2/auth"))[
+        SESSION_COOKIE
+    ].value
     assert pages.issued_session_cookie() == session_value
 
 
@@ -377,7 +380,7 @@ async def test_the_login_cookies_carry_the_captured_attributes(
         return_url = await _to_return(second_jar, browser, base, "x" * 64)
         async with second_jar.get(return_url, allow_redirects=False) as resp:
             second = _set_cookies(resp)
-    common = {"path": "/", "httponly": "", "samesite": "None"}
+    common = {"path": "/oauth2", "httponly": "", "samesite": "None"}
     assert first[LOGIN_CSRF_COOKIE] == {**common, "max-age": "1800"}
     assert second[SESSION_COOKIE] == {**common, "max-age": "63072000"}
     assert second[CONSENT_CSRF_COOKIE] == {**common, "max-age": "1800"}
@@ -404,6 +407,57 @@ async def test_the_hops_send_what_the_capture_shows(
         assert name in with_consent.headers["Cookie"]
     (session_hop,) = pages.sent("GET", "/api/web/v1/Session")
     assert "X-Requested-With" not in session_hop.headers
+
+
+def _cookie_names(request: RecordedRequest) -> set[str]:
+    header = request.headers.get("Cookie")
+    if header is None:
+        return set()
+    return {pair.partition("=")[0] for pair in header.split("; ")}
+
+
+async def test_only_the_authorize_hops_get_the_login_cookies(
+    pages: FakeCoop, base: str, web_view: aiohttp.ClientSession
+) -> None:
+    # The real auth host and login pages' host are two hosts; the fake serves both on one origin.
+    async with _jar_session() as owner_browser:
+        return_url = await _to_return(web_view, owner_browser, base, "k" * 64)
+    resp = await _hop(web_view, return_url)
+    resp = await _hop(web_view, resp.headers["Location"])
+    await _hop(web_view, resp.headers["Location"], status=303)
+    async with web_view.get(
+        f"{base}/ui/login/coopdk-login", params={"login_challenge": "fake-lc-any"}
+    ) as page:
+        await page.read()
+    async with web_view.get(f"{base}/ui/config/config.json") as page:
+        await page.read()
+
+    authorize = pages.sent("GET", "/oauth2/auth")
+    assert [_cookie_names(r) for r in authorize] == [
+        set(),
+        {LOGIN_CSRF_COOKIE},
+        {LOGIN_CSRF_COOKIE, SESSION_COOKIE, CONSENT_CSRF_COOKIE},
+    ]
+    login_pages = [
+        r
+        for r in pages.requests
+        if r.path
+        in {
+            "/api/web/v1/session",
+            "/ui/login/coopdk-login",
+            "/ui/config/config.json",
+            "/api/web/v1/session/auth-redirect",
+            "/identity/account/consent",
+        }
+    ]
+    assert {r.path for r in login_pages} == {
+        "/api/web/v1/session",
+        "/ui/login/coopdk-login",
+        "/ui/config/config.json",
+        "/api/web/v1/session/auth-redirect",
+        "/identity/account/consent",
+    }
+    assert all("Cookie" not in r.headers for r in login_pages)
 
 
 @pytest.mark.parametrize(

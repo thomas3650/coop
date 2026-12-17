@@ -227,7 +227,12 @@ def _redirect(request: web.Request, path: str, query: dict[str, str]) -> web.Res
 
 
 def _set_login_cookie(response: web.Response, name: str, value: str, max_age: int) -> None:
-    response.set_cookie(name, value, max_age=max_age, path="/", httponly=True, samesite="None")
+    # Capture 1 shows `Path=/` on the auth host, which is not the login pages' host, so the login
+    # pages never get these cookies. The fake serves both on one origin; `/oauth2` stands in for
+    # the separate host.
+    response.set_cookie(
+        name, value, max_age=max_age, path="/oauth2", httponly=True, samesite="None"
+    )
 
 
 def _is_email_body(body: Any) -> bool:
