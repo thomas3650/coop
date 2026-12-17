@@ -35,8 +35,10 @@ approved, and the binding answered `status=failed`, so the phone was not bound. 
 ## The email step
 
 Run 3's login, by host, path, the names of parameters and cookies, and the values that are not secret.
-The web view sends `X-Requested-With: dk.coop.coopplus` and `Accept-Language: da-DK` on every request; its user
-agent is Android's web view, `…; wv) … Chrome/113…`.
+The web view sends `X-Requested-With: dk.coop.coopplus` on every request, and `Accept-Language: da-DK` on page
+loads and the email call; the page's own fetch of `ui/config/config.json` sends
+`da-DK,da;q=0.9,en-US;q=0.8,en;q=0.7`. Its user agent is Android's web view, `…; wv) … Chrome/113…`. The code
+exchange, from the app's own HTTP client, sends no cookie.
 
 | # | Who | Request | Answer |
 |---|---|---|---|
