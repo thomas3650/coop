@@ -418,6 +418,19 @@ def _drop_cookie(where: Hop, name: str) -> Tamper:
     return change
 
 
+def _refused(where: Hop) -> Tamper:
+    """The token endpoint refuses the code, as it does an expired or spent one."""
+
+    def change(request: web.Request, response: web.StreamResponse) -> None:
+        if where(request):
+            assert isinstance(response, web.Response)
+            response.set_status(400)
+            response.body = json.dumps({"error": "invalid_grant"}).encode()
+            response.content_type = "application/json"
+
+    return change
+
+
 def _no_location(where: Hop) -> Tamper:
     def change(request: web.Request, response: web.StreamResponse) -> None:
         if where(request):
@@ -741,6 +754,11 @@ FINISH_CASES = [
         "consented_no_code",
         CONSENTED,
         lambda b: _requery(CONSENTED, code=""),
+    ),
+    FinishCase(
+        "code_refused",
+        TOKEN,
+        lambda b: _refused(TOKEN),
     ),
     FinishCase(
         "no_id_token",

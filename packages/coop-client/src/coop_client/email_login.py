@@ -305,9 +305,9 @@ async def finish_email_login(
 
     `http` is the login's own session that started it. The pasted address must be this login's
     hand-back after MitID; anything else is BadRedirectAddress (EarlierLoginAddress for an
-    earlier login's), and nothing is sent. Then EmailLoginUnavailable for an answer the login does
-    not expect, BadRedirectAddress if Coop refuses the code, TemporaryFailure when Coop cannot be
-    reached or the code exchange fails.
+    earlier login's), and nothing is sent: BadRedirectAddress from here always means that. Then
+    EmailLoginUnavailable for an answer the login does not expect, a refused code included;
+    TemporaryFailure when Coop cannot be reached or the code exchange fails.
     """
     request = email_login.request
     origin = email_login.login_page_origin
@@ -340,7 +340,11 @@ async def finish_email_login(
 
     # The app's code exchange carries no cookie; the session cookie is already read.
     http.cookie_jar.clear()
-    token_answer = await exchange_code(http, config, request, code)
+    try:
+        token_answer = await exchange_code(http, config, request, code)
+    except BadRedirectAddress:
+        # The code was sent and refused: no paste can finish this attempt any more.
+        raise _unavailable("the code exchange") from None
     tokens = tokens_from_answer(token_answer, now())
     id_token = token_answer.get("id_token") if isinstance(token_answer, dict) else None
     if not isinstance(id_token, str) or not id_token:

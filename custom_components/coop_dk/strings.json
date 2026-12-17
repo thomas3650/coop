@@ -5,6 +5,26 @@
         "title": "Connect to Coop",
         "description": "Home Assistant could not read the Coop app's configuration. Submit to try again."
       },
+      "email": {
+        "title": "Log in to Coop",
+        "description": "Home Assistant starts the Coop login with your email or phone number, and you approve it with MitID.",
+        "data": {
+          "email_or_phone": "Email or phone"
+        },
+        "data_description": {
+          "email_or_phone": "The email or phone number you log in to Coop with."
+        }
+      },
+      "email_login": {
+        "title": "Approve with MitID",
+        "description": "1. [Open the MitID login]({link}) in your browser and approve it in the MitID app.\n2. You end on a Coop page that asks to open the app. Copy that page's address from the address bar, paste it below and submit, within 30 minutes.",
+        "data": {
+          "address": "Address from the browser"
+        },
+        "data_description": {
+          "address": "The whole address from the browser's address bar."
+        }
+      },
       "login": {
         "title": "Log in to Coop",
         "description": "The login takes three pastes. Keep this dialog open; the link opens in a new tab.\n\n1. [Open the Coop login]({link}) and enter your email or phone number.\n2. Coop shows **Log ind med MitID**. **Before you press Fortsæt**, copy that page's address from the address bar, paste it below and submit.\n\nIf the link instead ends at once on an error page at an address starting with `https://mobile-app/auth-redirect`, Coop remembered your login: copy that whole address, paste it below and submit.",
@@ -39,6 +59,8 @@
     },
     "error": {
       "cannot_connect": "Could not reach Coop, or Coop gave an answer that was not understood. Try again later.",
+      "bad_email": "Type the email or phone number you log in to Coop with.",
+      "email_login_unavailable": "The login with email could not be used this time. Log in step by step below instead.",
       "bad_address": "This address does not continue this login. Paste the whole address from the browser's address bar. If it keeps failing, close this dialog and start again.",
       "earlier_login": "This address ends an earlier login, not this one; the browser may have remembered an older Coop login. Close this dialog, start again, and open the new link in a private window.",
       "code_refused": "Coop refused the login; it may have taken too long. Open the new link below and log in again.",
