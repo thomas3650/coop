@@ -1,12 +1,10 @@
-"""A client for the Coop app's API: the logins and session, the shared list, and the receipts."""
+"""A client for the Coop app's API: the login and session, the shared list, and the receipts."""
 
 from .config import DEFAULT_URL, RemoteConfiguration, fetch_remote_configuration
-from .email_login import EmailLogin, EmailLoginResult, finish_email_login, start_email_login
 from .errors import (
     BadRedirectAddress,
     CoopError,
     EarlierLoginAddress,
-    EmailLoginUnavailable,
     NotFound,
     RefreshRefused,
     TemporaryFailure,
@@ -41,9 +39,6 @@ __all__ = [
     "CoopSession",
     "Discount",
     "EarlierLoginAddress",
-    "EmailLogin",
-    "EmailLoginResult",
-    "EmailLoginUnavailable",
     "Item",
     "LoginRequest",
     "NotFound",
@@ -62,11 +57,9 @@ __all__ = [
     "UnparsedReceipt",
     "begin_login",
     "fetch_remote_configuration",
-    "finish_email_login",
     "finish_login",
     "is_receipt_id",
     "new_installation_id",
     "parse_receipt",
     "read_pasted_address",
-    "start_email_login",
 ]

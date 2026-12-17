@@ -202,8 +202,14 @@ in its web view, at a login (measured 2026-12-16, app 26.12.0).
 `Accept: application/json, text/plain, */*`, `Origin: https://idp.coopdk.lobyco.net`,
 `X-Requested-With: dk.coop.coopplus`, `Sec-Fetch-Site: same-origin`,
 `Sec-Fetch-Mode: cors` and `Accept-Language: da-DK`, with no cookie and no
-anti-forgery token; no bot check runs on the login page (measured 2026-12-16, app
+anti-forgery token; the page itself runs no bot check (measured 2026-12-16, app
 26.12.0, [the email step](research/2026-12-16-email-login-capture.md#the-email-step)).
+Coop's edge in front of this host refuses Home Assistant's client: a Python client
+sending the web view's headers got **403** with an Azure block page on the login page and on
+`identity/account/consent`, while `api/web/v1/session` answered it as it answers the app
+(measured 2026-12-17, [the dev test](research/2026-12-16-email-login-capture.md#the-dev-test-on-2026-12-17)).
+The app's own native client passed the consent step in its silent re-login; what the edge reads
+is not known. So Home Assistant cannot walk the login's pages and uses the paste-back login.
 
 ## POST oauth2/token
 

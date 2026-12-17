@@ -20,8 +20,6 @@ from coop_client.login import (
     begin_login,
     finish_login,
     new_installation_id,
-    one_value,
-    read_final_redirect,
     read_pasted_address,
 )
 from coop_client.tokens import Tokens
@@ -329,54 +327,6 @@ def test_a_near_miss_names_how_it_differs_and_nothing_of_the_address(
         read_pasted_address(CONFIG, login, pasted)
     assert reason in str(caught.value)
     assert login.state not in str(caught.value)
-
-
-# The login's final redirect, as Coop answers it.
-
-
-def test_the_final_redirect_gives_the_code(login: LoginRequest) -> None:
-    assert read_final_redirect(CONFIG, login, _final(login.state)) == Code("made-up-code")
-
-
-@pytest.mark.parametrize(
-    "address_for",
-    [
-        lambda login: _mitid_hand_off(_login_page_url()),
-        lambda login: _hand_back(_return_url(login)),
-        lambda login: _confirmation_page(_final(login.state)),
-        lambda login: "https://example.test/somewhere?code=x",
-    ],
-    ids=["hand-off", "hand-back", "login-page-wrapping-the-end", "elsewhere"],
-)
-def test_a_final_redirect_that_is_not_the_login_s_end_is_a_bad_address(
-    login: LoginRequest, address_for: object
-) -> None:
-    assert callable(address_for)
-    with pytest.raises(BadRedirectAddress) as caught:
-        read_final_redirect(CONFIG, login, address_for(login))
-    assert type(caught.value) is BadRedirectAddress
-
-
-def test_a_pasted_login_page_wrapping_the_end_gives_the_code(login: LoginRequest) -> None:
-    # The same address read_final_redirect refuses: only a paste is unwrapped.
-    pasted = _confirmation_page(_final(login.state))
-    assert read_pasted_address(CONFIG, login, pasted) == Code("made-up-code")
-
-
-@pytest.mark.parametrize(
-    ("query", "value"),
-    [
-        ({"k": ["v"]}, "v"),
-        ({"k": ["v", "v"]}, None),
-        ({"k": [""]}, None),
-        ({}, None),
-    ],
-    ids=["once", "twice", "empty", "missing"],
-)
-def test_one_value_is_a_parameter_that_appears_once_and_is_not_empty(
-    query: dict[str, list[str]], value: str | None
-) -> None:
-    assert one_value(query, "k") == value
 
 
 def test_reading_sends_nothing() -> None:
