@@ -75,18 +75,18 @@ recovery from a refused refresh, so capture 2 is not run. Step 5 waits for the o
 
 **Files:** modify `scripts/fake_coop.py`, `tests/test_fake_coop.py`.
 
-- [ ] **Step 1:** Write the failing tests: the authorize request redirects to the login page and sets the cookies
+- [x] **Step 1:** Write the failing tests: the authorize request redirects to the login page and sets the cookies
   capture 1 showed; the email call answers with the MitID hand-off only with those cookies and headers; the return
   after MitID redirects to the redirect address with a code only with the login's cookies; switches for a bot
   check, an unexpected status and an unexpected shape.
-- [ ] **Step 2:** Run. Expected: FAIL. Implement. Run, then `./scripts/check`. Expected: PASS. Commit.
+- [x] **Step 2:** Run. Expected: FAIL. Implement. Run, then `./scripts/check`. Expected: PASS. Commit.
 
 ### Task 3: The email login in the client
 
 **Files:** modify `packages/coop-client/src/coop_client/login.py`, `errors.py`, `__init__.py`; tests in
 `packages/coop-client/tests/test_login.py`, `test_errors.py`, `test_package.py`.
 
-- [ ] **Step 1:** Write the failing tests against the fake:
+- [x] **Step 1:** Write the failing tests against the fake:
   - starting the email login sends exactly capture 1's requests, in order, and answers with the MitID link;
   - the pasted address after MitID is checked as today (this login's own return address, with a
     `login_verifier`); finishing follows it with the login's cookies, reads the code from the redirect without
@@ -95,40 +95,40 @@ recovery from a refused refresh, so capture 2 is not run. Step 5 waits for the o
   - the cookies stay in the login's own jar, never in the caller's session; the login's result carries
     `oauth2_authentication_session` (its value and expiry) and the `id_token` for the caller to keep;
   - no message or log line carries the email, phone, a cookie, a code or a pasted address.
-- [ ] **Step 2:** Run. Expected: FAIL. Implement. Run, then `./scripts/check`. Expected: PASS. Commit.
+- [x] **Step 2:** Run. Expected: FAIL. Implement. Run, then `./scripts/check`. Expected: PASS. Commit.
 
 ### Task 4: The email login in setup and re-login
 
 **Files:** modify `custom_components/coop_dk/config_flow.py`, `const.py`, `strings.json`, `translations/en.json`,
 `translations/da.json`; `tests/test_config_flow.py`.
 
-- [ ] **Step 1:** Write the failing tests:
+- [x] **Step 1:** Write the failing tests:
   - setup asks for the email or phone, shows the MitID link and one paste field, and creates the entry with the
     email or phone, the session cookie and the `id_token` kept;
   - a re-login fills in the kept email or phone, and keeps the list and the MCP token;
   - when the email login is unavailable, the dialog offers today's paste-back login, which still works;
   - nothing personal is logged.
-- [ ] **Step 2:** Run. Expected: FAIL. Implement. Run, then `./scripts/check`. Expected: PASS. Commit.
+- [x] **Step 2:** Run. Expected: FAIL. Implement. Run, then `./scripts/check`. Expected: PASS. Commit.
 
 ### Task 5: A refused login across restarts
 
 **Files:** modify `custom_components/coop_dk/__init__.py`, `hub.py`; `tests/test_init.py`, `tests/test_hub.py`.
 
-- [ ] **Step 1:** Write the failing tests: after a refused refresh the entry records it; set up again, the hub sends
+- [x] **Step 1:** Write the failing tests: after a refused refresh the entry records it; set up again, the hub sends
   nothing to Coop and the re-login is open; a re-login clears it.
-- [ ] **Step 2:** Run. Expected: FAIL. Implement. Run, then `./scripts/check`. Expected: PASS. Commit.
+- [x] **Step 2:** Run. Expected: FAIL. Implement. Run, then `./scripts/check`. Expected: PASS. Commit.
 
 ### Task 6: Docs
 
 Invoke `writing-coop-docs` first.
 
-- [ ] [`security.md`](../../security.md): the email or phone as personal data in the config entry; the typed email as
+- [x] [`security.md`](../../security.md): the email or phone as personal data in the config entry; the typed email as
   an input from outside; the login's cookies; the never "nothing more is sent after a refused refresh".
-- [ ] [`domain-language.md`](../../domain-language.md): the **email login**; the **paste-back login** as its
+- [x] [`domain-language.md`](../../domain-language.md): the **email login**; the **paste-back login** as its
   fallback; the one-time browser login's row updated to match.
-- [ ] [`architecture.md`](../../architecture.md): the client owns the email login.
-- [ ] [`README.md`](../../../README.md): the setup's steps.
-- [ ] Run `./scripts/check`.
+- [x] [`architecture.md`](../../architecture.md): the client owns the email login.
+- [x] [`README.md`](../../../README.md): the setup's steps.
+- [x] Run `./scripts/check`.
 
 ### Task 7: The live check (needs the owner's yes)
 

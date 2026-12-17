@@ -6,6 +6,21 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-17
+
+### Added
+
+- Log in with your email or phone: Home Assistant starts the Coop login, shows a MitID link, and
+  finishes the login from the one address you paste after MitID. A re-login fills in the email or
+  phone. If Coop answers anything unexpected, the dialog falls back to the step-by-step login.
+- The login also keeps Coop's login session and id token in the config entry, for a later silent
+  re-login; nothing uses them yet.
+
+### Changed
+
+- Once Coop refuses the refresh, Home Assistant sends nothing to Coop until you log in again, also
+  after a restart or a reload. Before, each restart sent the refused refresh token again.
+
 ## [0.3.3] - 2026-12-16
 
 ### Fixed

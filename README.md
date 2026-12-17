@@ -41,28 +41,28 @@ zip, which carries the client inside it ([releasing](docs/releasing.md)).
 
 ## Set up
 
-The login is the owner's Coop login, approved with MitID, once
-([one-time browser login](docs/domain-language.md#dl-one-time-browser-login)). The browser stops
-at addresses only the Coop app can open, so the setup asks for three pastes. Keep the setup dialog
-open throughout.
+The login is the owner's Coop login, approved with MitID
+([one-time browser login](docs/domain-language.md#dl-one-time-browser-login)). Keep the setup
+dialog open throughout.
 
 1. **Add the integration:** *Settings → Devices & services → Add integration → Coop*. Home
    Assistant reads the Coop app's configuration; if it cannot, it says so and offers to try again.
-2. **Open the Coop login:** the dialog's link opens in a new tab. Enter your email or phone number.
-3. **First paste:** Coop shows **Log ind med MitID**. **Before you press Fortsæt**, copy that page's
-   address from the address bar, paste it into the dialog and submit.
-4. **Second paste:** open the next link the dialog shows, in the same browser, and log in with
-   MitID. You end on a Coop page that asks to open the app. Copy that page's address, paste it and
-   submit.
-5. **Third paste:** open the last link. It ends on an error page at an address starting with
-   `https://mobile-app/auth-redirect`. Copy that whole address, paste it and submit, within a few
-   minutes. If Coop refuses it, the dialog gives a new link to start the login again.
-
-   When the browser still remembers a Coop login, the first link may go straight to that
-   `https://mobile-app/auth-redirect` address: paste it at once. If the dialog says an address is
-   from an earlier login, close the dialog, start again, and open the new link in a private window.
-6. **The list:** if the Coop account has one shopping list, it is used. With several, choose the
+2. **Email or phone:** type the email or phone number you log in to Coop with. Home Assistant
+   starts the login and shows a MitID link. A re-login fills in the last one.
+3. **MitID:** open the link in your browser and approve in the MitID app. You end on a Coop page
+   that asks to open the app. Copy that page's address from the address bar, paste it into the
+   dialog and submit, within 30 minutes. If the address is not this login's, the dialog says so and
+   nothing is sent.
+4. **The list:** if the Coop account has one shopping list, it is used. With several, choose the
    shared one.
+
+If Coop answers the email login with anything unexpected, the dialog switches to the
+[paste-back login](docs/domain-language.md#dl-paste-back-login): open its link and paste back each
+address the browser stops at, as the dialog asks. Before Coop's **Log ind med MitID** page's
+**Fortsæt**, paste that page's address; then the Coop page that asks to open the app; then the
+address starting with `https://mobile-app/auth-redirect`. When the browser remembers a Coop login,
+the first link may go straight to that last address: paste it at once. If the dialog says an
+address is from an earlier login, start again and open the new link in a private window.
 
 After setup, Home Assistant reads the list and the last receipt once, then the list once per read
 interval and the last receipt once per receipt interval. Besides that, Coop is called only when
