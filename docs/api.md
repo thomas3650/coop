@@ -7,7 +7,9 @@ the shopping-list calls this project uses. Every entry follows
 change.
 
 Measured claims come from the capture of 2026-12-05,
-[`research/2026-12-05-first-capture.md`](research/2026-12-05-first-capture.md);
+[`research/2026-12-05-first-capture.md`](research/2026-12-05-first-capture.md), and
+the login's capture of 2026-12-16,
+[`research/2026-12-16-email-login-capture.md`](research/2026-12-16-email-login-capture.md);
 inferred ones from the static read of app 26.12.0,
 [`research/2026-10-20-app-26.12.0-static-read.md`](research/2026-10-20-app-26.12.0-static-read.md).
 
@@ -131,14 +133,26 @@ account-lock risk ([R-ACCOUNT-1](requirements.md#r-account-1)). Between the 302
 and the 303 the user types an email or phone number, the login page routes them
 to MitID through Signicat, and they approve it in the MitID app (measured
 2026-12-05, app 26.12.0). Who-else-calls: the app, at a login (measured
-2026-12-05, app 26.12.0); when a refresh fails it reopens the login, apparently
-silently with `id_token_hint` (inferred from app 26.12.0).
+2026-12-05, app 26.12.0); and when Coop refuses its refresh, the app sends this
+request again from its own HTTP client, not the web view, with `id_token_hint`,
+`login_hint` and the `oauth2_authentication_session` cookie, and gets a code with no
+page shown and nothing asked of the owner: a silent re-login (measured 2026-12-16,
+app 26.12.0, [the silent re-login](research/2026-12-16-email-login-capture.md#the-silent-re-login)).
 
 **Errors** — none captured; the app's own error names are under [Errors the app names](#errors-the-app-names).
 
-**Notes** — the login page's own call is `POST api/web/v1/session/auth-redirect`
-with `{memberId, emailOrPhone, hasLoginHint}`, answered with `{redirectTo}`, the
-next page. The app's start page also offers login by member number; that path was
+**Notes** — the login page's own call is
+[`POST api/web/v1/session/auth-redirect`](#post-apiwebv1sessionauth-redirect). The
+answers set cookies on this host: `oauth2_authentication_csrf_<n>` (30 minutes) at the
+first request, which the return with `login_verifier` must carry; then
+`oauth2_authentication_session` (two years) and `oauth2_consent_csrf_<n>` (30
+minutes); the consent step's return carries all three (measured 2026-12-16, app
+26.12.0). The silent re-login sends `id_token_hint`, the last login's `id_token`, and
+`login_hint`, that token's `member_id` claim, and no `prompt`; its `id_token` keeps the
+first login's `auth_time` (measured 2026-12-16, app 26.12.0). Logout is
+`GET oauth2/sessions/logout` with `post_logout_redirect_uri`, `id_token_hint` and
+`app_installation_id`, which expires `oauth2_authentication_session` (measured
+2026-12-16, app 26.12.0). The app's start page also offers login by member number; that path was
 not captured. MitID opens in a browser tab, not the web view, and the login hands
 back to the app twice through addresses the app catches: `https://app.coop.dk/mitid-authentication`
 to open MitID, and `coop-member://callback/mitid-result` to finish, whose `returnUrl` is this
@@ -148,6 +162,48 @@ browser the first address lands on the app's download page without its `url`; op
 goes on to MitID, opening the second address's `returnUrl` in the same browser finishes the login, and the
 final redirect, which the browser cannot load, stays in its address bar with the code (measured 2026-12-05,
 [the desktop login](research/2026-12-05-desktop-login.md)).
+
+## POST api/web/v1/session/auth-redirect
+
+The login page's email step, on `idp.coopdk.lobyco.net`: the email or phone in, the
+next page out.
+
+| Auth | Cost | Status |
+|---|---|---|
+| none | part of a login | measured 2026-12-16 (app 26.12.0) |
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| login_challenge | query | string | yes | `<redacted>`, from the authorize request's 302; Ory Hydra's login challenge |
+| memberId | body | string | unknown | `null` on a login by email; the login by member number, which may fill it, was not captured |
+| emailOrPhone | body | string | yes | `<redacted>`, what the owner typed |
+| hasLoginHint | body | boolean | unknown | `false`; never seen otherwise |
+
+**200** (real, scrubbed):
+
+```jsonc
+{
+  "redirectTo": "https://idp.coopdk.lobyco.net/ui/login/coopdk-login/mit-id?redirect_url=<redacted>&full_name_masked=<redacted>"
+}
+```
+
+`redirect_url` is `https://app.coop.dk/mitid-authentication?url=…`, and its `url` is
+this host's `api/web/v1/Session` with `login_challenge` and `metadata`: the address
+the app opens in a browser tab for MitID (measured 2026-12-16, app 26.12.0).
+
+**Cost & mutation** — <a id="a-auth-4"></a>A-AUTH-4: one step of a login, and it
+weighs on the account-lock risk like the rest (measured 2026-12-16, app 26.12.0).
+What it changes on Coop's side is not known. Who-else-calls: the app's login page,
+in its web view, at a login (measured 2026-12-16, app 26.12.0).
+
+**Errors** — none captured.
+
+**Notes** — the web view sends it with `Content-Type: application/json`,
+`Accept: application/json, text/plain, */*`, `Origin: https://idp.coopdk.lobyco.net`,
+`X-Requested-With: dk.coop.coopplus`, `Sec-Fetch-Site: same-origin`,
+`Sec-Fetch-Mode: cors` and `Accept-Language: da-DK`, with no cookie and no
+anti-forgery token; no bot check runs on the login page (measured 2026-12-16, app
+26.12.0, [the email step](research/2026-12-16-email-login-capture.md#the-email-step)).
 
 ## POST oauth2/token
 
@@ -195,7 +251,7 @@ Refresh: trade the [refresh token](domain-language.md#dl-refresh-token) for a ne
 
 | Auth | Cost | Status |
 |---|---|---|
-| none — no client secret | part of a login | inferred from app 26.12.0 |
+| none — no client secret | part of a login | measured 2026-12-16 (app 26.12.0) |
 
 | Name | In | Type | Required | Notes |
 |---|---|---|---|---|
@@ -205,18 +261,31 @@ Refresh: trade the [refresh token](domain-language.md#dl-refresh-token) for a ne
 
 No `scope` is sent (inferred from app 26.12.0).
 
-**Response** — none captured.
+**200** — none captured.
 
 **Cost & mutation** — <a id="a-auth-3"></a>A-AUTH-3: whether the refresh token
 rotates is unknown; [refresh token](domain-language.md#dl-refresh-token) holds how
 this project handles that.
 Who-else-calls: the app, on a 401 from a service, before retrying the call
-(inferred from app 26.12.0). Two app starts within the access token's seven days
-made no refresh (measured 2026-12-05, app 26.12.0).
+(inferred from app 26.12.0); and when it opened eleven days after its login, past
+the access token's seven days (measured 2026-12-16, app 26.12.0). Two app starts
+within the access token's seven days made no refresh (measured 2026-12-05, app
+26.12.0).
 
-**Errors** — none captured; the app's own error names are under [Errors the app names](#errors-the-app-names).
+**Errors** — **400**, when Coop refused the refresh token eleven days after the
+login that gave it; the app then logged in again silently, as A-AUTH-1 says
+(measured 2026-12-16, app 26.12.0):
 
-**Notes** — the response is as in A-AUTH-2 (inferred from app 26.12.0).
+```jsonc
+{
+  "error": "invalid_grant",
+  "error_description": "<redacted>"   // ends "The refresh token is malformed or not valid."
+}
+```
+
+The app's own error names are under [Errors the app names](#errors-the-app-names).
+
+**Notes** — the 200 is taken to be as in A-AUTH-2 (inferred from app 26.12.0).
 
 ## GET v1/shopping-lists
 
@@ -499,7 +568,8 @@ Each is open until a capture answers it; an answered item is deleted.
    old one does is not tested).
 2. The put-back call's request and response, the `restoreItemOrder` value the app
    sends, and the shape of any error.
-3. The refresh token's lifetime.
+3. The refresh token's lifetime: Coop refused the app's eleven days after its login, and the owner's Home
+   Assistant's about three days after its own; whether age is the reason is not known.
 4. Where `app_installation_id` comes from.
 5. Which calls the app's widget makes when it polls, and how often.
 6. Whether a free-text add sends `suggestionId` or `categoryId`.

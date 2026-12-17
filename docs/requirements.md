@@ -29,8 +29,9 @@ restated here.
 
 ## Setup
 
-- <a id="r-setup-1"></a>**R-SETUP-1** As the owner, the integration uses my own Coop login, set up through a [one-time browser login](domain-language.md#dl-one-time-browser-login) that I approve with MitID on my phone, and Home Assistant does not log in again on its own: only a re-login I start after a refused refresh asks for my phone again.
+- <a id="r-setup-1"></a>**R-SETUP-1** As the owner, the integration uses my own Coop login, set up through a login I start in Home Assistant and approve with MitID on my phone. When Coop refuses the refresh, Home Assistant tries one silent re-login, as the app does, and only if that fails does a re-login I start ask for my phone again ([login flow](superpowers/specs/2026-12-16-login-flow.md)).
 - <a id="r-setup-2"></a>**R-SETUP-2** As the owner, I install the integration as a HACS custom repository on my Home Assistant, so it updates the way my other custom integrations do.
+- <a id="r-setup-3"></a>**R-SETUP-3** As the owner, a login or a re-login takes my email or phone, filled in from last time, one MitID approval and one pasted address ([login flow](superpowers/specs/2026-12-16-login-flow.md)).
 
 ## Agents
 

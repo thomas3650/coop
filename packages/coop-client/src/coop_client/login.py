@@ -15,6 +15,7 @@ import time
 from base64 import urlsafe_b64encode
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Literal
 from urllib.parse import SplitResult, parse_qs, urlencode, urlsplit
 
 import aiohttp
@@ -27,6 +28,7 @@ from .tokens import Tokens, tokens_from_answer
 # The host of Coop's login pages, where the authorize request sends the browser, and the address
 # the login page hands MitID through. Neither is in the remote configuration.
 LOGIN_PAGE_HOST = "idp.coopdk.lobyco.net"
+LOGIN_PAGE_ORIGIN = f"https://{LOGIN_PAGE_HOST}"
 MITID_HAND_OFF_HOST = "app.coop.dk"
 MITID_HAND_OFF_PATH = "/mitid-authentication"
 APP_SCHEME = "coop-member"
@@ -91,7 +93,7 @@ def begin_login(config: RemoteConfiguration, installation_id: str) -> LoginReque
     return LoginRequest(url=url, state=state, nonce=nonce, code_verifier=verifier)
 
 
-def _one(query: dict[str, list[str]], key: str) -> str | None:
+def one_value(query: dict[str, list[str]], key: str) -> str | None:
     """The parameter's value if it appears exactly once and is not empty."""
     values = query.get(key)
     if values is None or len(values) != 1 or not values[0]:
@@ -105,16 +107,58 @@ def _bad(reason: str) -> BadRedirectAddress:
     return BadRedirectAddress(reason)
 
 
+# Which address `_read` recognised: the login's end, the MitID hand-off, or the hand-back after
+# MitID.
+_Kind = Literal["end", "hand_off", "hand_back"]
+
+
 def read_pasted_address(
     config: RemoteConfiguration, login: LoginRequest, pasted_address: str
 ) -> OpenNext | Code:
     """What to do with an address the owner pasted from the browser."""
-    return _read(config, login, pasted_address.strip(), unwrap=True)
+    return _read(config, login, pasted_address.strip(), unwrap=True)[1]
+
+
+def read_hand_back(
+    config: RemoteConfiguration,
+    login: LoginRequest,
+    pasted_address: str,
+    login_page_origin: str = LOGIN_PAGE_ORIGIN,
+) -> str:
+    """The return address in the hand-back after MitID, if the pasted address is one of this
+    login's: the deep-link confirmation page's address, or the app link it wraps.
+
+    Any other address is BadRedirectAddress, as in `read_pasted_address`. It never sends anything.
+    """
+    kind, found = _read(
+        config, login, pasted_address.strip(), unwrap=True, login_page_origin=login_page_origin
+    )
+    if kind != "hand_back" or not isinstance(found, OpenNext):
+        raise _bad("this address does not end the MitID step; paste where the browser stopped")
+    return found.url
+
+
+def read_final_redirect(config: RemoteConfiguration, login: LoginRequest, address: str) -> Code:
+    """The code in the login's final redirect, as Coop answered it, if it is this login's end.
+
+    Unlike a pasted address, a login page that links on is not followed: only the end itself
+    gives the code. Any other address is BadRedirectAddress. It never sends anything.
+    """
+    _, found = _read(config, login, address, unwrap=False)
+    if not isinstance(found, Code):
+        raise _bad("this address is not the login's end")
+    return found
 
 
 def _read(
-    config: RemoteConfiguration, login: LoginRequest, address: str, *, unwrap: bool
-) -> OpenNext | Code:
+    config: RemoteConfiguration,
+    login: LoginRequest,
+    address: str,
+    *,
+    unwrap: bool,
+    login_page_origin: str = LOGIN_PAGE_ORIGIN,
+) -> tuple[_Kind, OpenNext | Code]:
+    login_page = urlsplit(login_page_origin)
     parts = urlsplit(address)
     query = parse_qs(parts.query, keep_blank_values=True)
     redirect = urlsplit(config.redirect_uri)
@@ -128,31 +172,33 @@ def _read(
             raise _bad("the login ended with an error; start again")
         if not parts.query and "code=" in parts.fragment:
             raise _bad("the address carries its code after a #, not after a ?")
-        _check_state(_one(query, "state"), login, "the address")
-        code = _one(query, "code")
+        _check_state(one_value(query, "state"), login, "the address")
+        code = one_value(query, "code")
         if code is None:
             raise _bad("the address carries no code")
-        return Code(code)
+        return "end", Code(code)
 
     if (parts.scheme, parts.netloc, parts.path) == (
         "https",
         MITID_HAND_OFF_HOST,
         MITID_HAND_OFF_PATH,
     ):
-        target = _one(query, "url") or ""
+        target = one_value(query, "url") or ""
         found = urlsplit(target)
-        if (found.scheme, found.netloc) != ("https", LOGIN_PAGE_HOST):
+        if (found.scheme, found.netloc) != (login_page.scheme, login_page.netloc):
             raise _bad("the MitID hand-off points somewhere unexpected")
-        return OpenNext(target)
+        return "hand_off", OpenNext(target)
 
     if (parts.scheme, parts.netloc, parts.path) == (APP_SCHEME, "callback", "/mitid-result"):
-        return OpenNext(_checked_return_url(config, login, _one(query, "returnUrl") or ""))
+        return "hand_back", OpenNext(
+            _checked_return_url(config, login, one_value(query, "returnUrl") or "")
+        )
 
-    if unwrap and (parts.scheme, parts.netloc) == ("https", LOGIN_PAGE_HOST):
+    if unwrap and (parts.scheme, parts.netloc) == (login_page.scheme, login_page.netloc):
         # A login page that links on to one of the hand-backs above: follow what it hands on.
-        inner = _one(query, "redirect_url")
+        inner = one_value(query, "redirect_url")
         if inner is not None:
-            return _read(config, login, inner, unwrap=False)
+            return _read(config, login, inner, unwrap=False, login_page_origin=login_page_origin)
 
     raise _bad(_why_not_a_login_address(parts, redirect))
 
@@ -188,12 +234,12 @@ def _checked_return_url(config: RemoteConfiguration, login: LoginRequest, url: s
         raise _bad("the hand-back does not return to the login")
     query = parse_qs(found.query, keep_blank_values=True)
     if (
-        _one(query, "client_id") != config.client_id
-        or _one(query, "redirect_uri") != config.redirect_uri
+        one_value(query, "client_id") != config.client_id
+        or one_value(query, "redirect_uri") != config.redirect_uri
     ):
         raise _bad("the hand-back is not this login's; start again")
-    _check_state(_one(query, "state"), login, "the hand-back")
-    if _one(query, "login_verifier") is None:
+    _check_state(one_value(query, "state"), login, "the hand-back")
+    if one_value(query, "login_verifier") is None:
         raise _bad("the hand-back carries no login verifier")
     return url
 
@@ -207,6 +253,13 @@ async def finish_login(
     now: Callable[[], float] = time.time,
 ) -> Tokens:
     """Exchange the code for the session's tokens."""
+    return tokens_from_answer(await exchange_code(http, config, login, code), now())
+
+
+async def exchange_code(
+    http: aiohttp.ClientSession, config: RemoteConfiguration, login: LoginRequest, code: Code
+) -> object:
+    """Exchange the code; the token endpoint's 200 answer, not yet read."""
     form = {
         "grant_type": "authorization_code",
         "code": code.code,
@@ -216,7 +269,7 @@ async def finish_login(
     }
     status, answer = await _http.post_form(http, config.token_endpoint, form)
     if status == 200:
-        return tokens_from_answer(answer, now())
+        return answer
     if status == 400 and isinstance(answer, dict) and answer.get("error") == "invalid_grant":
         raise _bad("Coop refused the code; it may have expired. Start again")
     raise TemporaryFailure(f"the code exchange answered {status}")
