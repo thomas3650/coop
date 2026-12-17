@@ -98,6 +98,6 @@ def ha_http(http: aiohttp.ClientSession, login_sessions: list[aiohttp.ClientSess
     with (
         patch("custom_components.coop_dk.async_get_clientsession", shared),
         patch("custom_components.coop_dk.config_flow.async_get_clientsession", shared),
-        patch("custom_components.coop_dk.config_flow._login_session", login_session),
+        patch("custom_components.coop_dk.config_flow._attempt_session", login_session),
     ):
         yield http

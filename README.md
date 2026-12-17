@@ -56,7 +56,7 @@ dialog open throughout.
 4. **The list:** if the Coop account has one shopping list, it is used. With several, choose the
    shared one.
 
-If Coop answers the email login with anything unexpected, the dialog switches to the
+If Coop's login pages answer the email login in a way it does not expect, the dialog switches to the
 [paste-back login](docs/domain-language.md#dl-paste-back-login): open its link and paste back each
 address the browser stops at, as the dialog asks. Before Coop's **Log ind med MitID** page's
 **Fortsæt**, paste that page's address; then the Coop page that asks to open the app; then the

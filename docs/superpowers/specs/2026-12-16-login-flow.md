@@ -37,7 +37,7 @@ the app splits it ([the steps](../../research/2026-12-05-first-capture.md#how-th
 |---|---|---|
 | 1 | Owner | Types the email or phone; on a re-login it is filled in |
 | 2 | Home Assistant | Sends the authorize request, as today, and follows it to the login page, keeping the cookies the answers set, for this login only |
-| 3 | Home Assistant | Sends the login page's email call, `POST api/web/v1/session/auth-redirect`, and reads the MitID link from the next page |
+| 3 | Home Assistant | Sends the login page's email call, `POST api/web/v1/session/auth-redirect`, and reads the MitID link from its answer, which names the next page; that page is not loaded |
 | 4 | Owner | Opens the MitID link in their browser, approves in the MitID app, lands on Coop's page that asks to open the app, and pastes its address |
 | 5 | Home Assistant | Checks the pasted address as today: this login's own authorize request with a `login_verifier`. Opens it with the login's cookies, follows it to the redirect address without loading that, checks the state and exchanges the code |
 
@@ -81,7 +81,10 @@ Each on the owner's fresh yes, with the real Home Assistant's integration stoppe
 - Only requests a capture shows the app sending, in its order, with its headers.
 - As many logins as today, plus at most one silent re-login per refused refresh.
 - On anything unexpected: stop, no retry, and hand over to the owner.
-- One login or re-login at a time, through the same lock as every other call to Coop.
+- One login or re-login at a time. Setup does not take the hub's lock: a re-login runs only while the hub is stopped
+  after a refused refresh, and a first setup has no hub.
+- Fewer requests than the app, never more: the email login skips the `mit-id` page and the login page's own
+  scripts, styles and images, which the web view loads; their content is not used.
 
 ## Owner's calls
 

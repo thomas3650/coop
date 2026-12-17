@@ -54,6 +54,14 @@ exchange, from the app's own HTTP client, sends no cookie.
 | 10 | Web view | `GET auth…/oauth2/auth` with `consent_verifier`; cookies `oauth2_authentication_csrf_<n>`, `oauth2_authentication_session`, `oauth2_consent_csrf_<n>` | 303 to `https://mobile-app/auth-redirect?code&scope&state` |
 | 11 | App | `POST auth…/oauth2/token`, the code exchange | 200: `access_token`, `expires_in`, `id_token`, `refresh_token`, `scope`, `token_type` |
 
+- The headers, in the order the web view sent them (`Cookie` left out; the user agent written out once above):
+
+  | Hops | Headers, in order |
+  |---|---|
+  | 1, 2, 3's page, 8, 9, 10 (page loads) | `Upgrade-Insecure-Requests: 1`, `User-Agent`, `Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7`, `Accept-Language: da-DK`, `X-Requested-With: dk.coop.coopplus`, `Sec-Fetch-Site: none`, `Sec-Fetch-Mode: navigate`, `Sec-Fetch-User: ?1`, `Sec-Fetch-Dest: document`, `Accept-Encoding: gzip, deflate` |
+  | 3's `config.json` | `User-Agent`, `Accept: */*`, `X-Requested-With`, `Sec-Fetch-Site: same-origin`, `Sec-Fetch-Mode: cors`, `Sec-Fetch-Dest: empty`, `Accept-Encoding: gzip, deflate`, `Accept-Language: da-DK,da;q=0.9,en-US;q=0.8,en;q=0.7`, then `If-None-Match` and `If-Modified-Since`, as the page had loaded it before |
+  | 4 (the email call) | `Content-Length`, `Accept: application/json, text/plain, */*`, `Accept-Language: da-DK`, `User-Agent`, `Content-Type: application/json`, `Origin`, `X-Requested-With`, `Sec-Fetch-Site: same-origin`, `Sec-Fetch-Mode: cors`, `Sec-Fetch-Dest: empty`, `Accept-Encoding: gzip, deflate`; no `Referer` |
+
 - The authorize request of step 1 carried `response_type`, `scope`, `audience`, `client_id`, `redirect_uri`,
   `state`, `nonce`, `code_challenge`, `code_challenge_method` (`S256`), `app_installation_id`, `hideHeader` and
   `adobe_mc`.

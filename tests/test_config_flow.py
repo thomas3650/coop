@@ -55,7 +55,7 @@ INSTALLATION_ID = "TestInstallation0000001"
 EMAIL = "test.person@example.invalid"
 EMAIL_LOGIN_KEYS = {CONF_ID_TOKEN, CONF_SESSION_COOKIE, CONF_SESSION_EXPIRES_AT}
 # The flow's own maker of the login's session, before any fixture replaces it.
-FLOW_LOGIN_SESSION = config_flow._login_session
+FLOW_LOGIN_SESSION = config_flow._attempt_session
 
 
 @pytest.fixture(autouse=True)
@@ -219,8 +219,8 @@ def test_the_login_pages_are_coop_s(monkeypatch: pytest.MonkeyPatch) -> None:
 async def test_the_login_s_own_session_adds_no_header_and_keeps_its_own_cookies(
     hass: HomeAssistant,
 ) -> None:
-    first = config_flow._login_session()
-    second = config_flow._login_session()
+    first = config_flow._attempt_session()
+    second = config_flow._attempt_session()
     try:
         assert dict(first.headers) == {}
         assert isinstance(first.cookie_jar, aiohttp.CookieJar)
@@ -234,7 +234,7 @@ async def test_the_login_s_own_session_adds_no_header_and_keeps_its_own_cookies(
 async def test_the_login_s_own_session_trusts_what_home_assistant_s_sessions_trust(
     hass: HomeAssistant,
 ) -> None:
-    session = config_flow._login_session()
+    session = config_flow._attempt_session()
     connector = session.connector
     assert isinstance(connector, aiohttp.TCPConnector)
     # aiohttp keeps the context it was given as it is; it has no public reader for it.
@@ -546,7 +546,7 @@ async def test_the_email_call_carries_the_web_view_s_headers_and_no_home_assista
         login_sessions.append(session)
         return session
 
-    with patch("custom_components.coop_dk.config_flow._login_session", flow_s_own):
+    with patch("custom_components.coop_dk.config_flow._attempt_session", flow_s_own):
         await start_email_login(hass, fake)
     (email_call,) = fake.sent("POST", "/api/web/v1/session/auth-redirect")
     sent = {k: v for k, v in email_call.headers.items() if k not in TRANSPORT}

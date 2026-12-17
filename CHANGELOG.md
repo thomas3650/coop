@@ -12,7 +12,9 @@ All notable changes to this project are documented in this file. The format is b
 
 - Log in with your email or phone: Home Assistant starts the Coop login, shows a MitID link, and
   finishes the login from the one address you paste after MitID. A re-login fills in the email or
-  phone. If Coop answers anything unexpected, the dialog falls back to the step-by-step login.
+  phone. If Coop's login answers in a way the email login does not expect, the dialog falls back to
+  the paste-back login; if Coop cannot be reached, or the code exchange fails for now, it asks for
+  the email again.
 - The login also keeps Coop's login session and id token in the config entry, for a later silent
   re-login; nothing uses them yet.
 

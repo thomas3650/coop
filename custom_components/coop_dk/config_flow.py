@@ -103,7 +103,7 @@ def _link(url: str) -> str:
     return url.translate(_MARKDOWN_ESCAPES)
 
 
-def _login_session() -> aiohttp.ClientSession:
+def _attempt_session() -> aiohttp.ClientSession:
     """A web session for one email login attempt, with a cookie jar of its own.
 
     Not Home Assistant's shared session, nor one from its helper: those put Home Assistant's own
@@ -191,7 +191,7 @@ class CoopConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def _start_email_login(self) -> ConfigFlowResult:
         assert self._config is not None  # noqa: S101 - set before any login starts
-        self._login_http = _login_session()
+        self._login_http = _attempt_session()
         try:
             self._email_login = await start_email_login(
                 self._login_http,
