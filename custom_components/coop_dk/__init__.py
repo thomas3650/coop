@@ -16,6 +16,8 @@ from .const import (
     CONF_EXPIRES_AT,
     CONF_LIST_ID,
     CONF_LOGIN_REFUSED,
+    CONF_REFRESH_AT,
+    CONF_REFRESH_REFUSED,
     CONF_REFRESH_TOKEN,
     DOMAIN,
 )
@@ -37,6 +39,10 @@ type CoopConfigEntry = ConfigEntry[CoopRuntime]
 
 PLATFORMS = [Platform.BUTTON, Platform.SENSOR, Platform.TODO]
 
+# An entry made before version 0.4.2 does not say when to refresh: a day after its login, which
+# was seven days, the access token's lifetime, before its expiry.
+_REFRESH_BEFORE_EXPIRY = 6 * 24 * 3600
+
 
 def tokens_data(tokens: Tokens) -> dict[str, str | float]:
     """The entry data that holds a session's tokens."""
@@ -44,6 +50,8 @@ def tokens_data(tokens: Tokens) -> dict[str, str | float]:
         CONF_ACCESS_TOKEN: tokens.access_token,
         CONF_REFRESH_TOKEN: tokens.refresh_token,
         CONF_EXPIRES_AT: tokens.expires_at,
+        CONF_REFRESH_AT: tokens.refresh_at,
+        CONF_REFRESH_REFUSED: tokens.refresh_refused,
     }
 
 
@@ -62,7 +70,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: CoopConfigEntry) -> bool
 
     A failed first read leaves the entry loaded and the entities unavailable until the next read;
     raising here instead would have Home Assistant retry the setup on its own. An entry whose
-    refresh Coop refused gives a hub that sends nothing: its first reads fail and Home Assistant
+    login has ended gives a hub that sends nothing: its first reads fail and Home Assistant
     opens the re-login.
     """
 
@@ -82,6 +90,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: CoopConfigEntry) -> bool
             access_token=data[CONF_ACCESS_TOKEN],
             refresh_token=data[CONF_REFRESH_TOKEN],
             expires_at=data[CONF_EXPIRES_AT],
+            refresh_at=data.get(CONF_REFRESH_AT, data[CONF_EXPIRES_AT] - _REFRESH_BEFORE_EXPIRY),
+            refresh_refused=data.get(CONF_REFRESH_REFUSED, False),
         ),
         data[CONF_LIST_ID],
         store_tokens=store_tokens,

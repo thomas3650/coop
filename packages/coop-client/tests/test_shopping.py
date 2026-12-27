@@ -37,7 +37,7 @@ def session(
     http: aiohttp.ClientSession, config: RemoteConfiguration, fake: FakeCoop
 ) -> CoopSession:
     access, refresh = fake.issue_tokens()
-    tokens = Tokens(access_token=access, refresh_token=refresh, expires_at=2**40)
+    tokens = Tokens(access_token=access, refresh_token=refresh, expires_at=2**40, refresh_at=2**40)
     return CoopSession(http, config, tokens, _nothing)
 
 
@@ -186,14 +186,35 @@ async def test_a_401_is_logged_naming_the_service_only(
     assert stale not in caplog.text
 
 
-async def test_a_refused_refresh_after_a_401_reaches_the_caller(
-    client: ShoppingListClient, fake: FakeCoop
+async def test_a_refused_refresh_after_a_401_reaches_the_caller_once_the_grace_is_over(
+    client: ShoppingListClient, fake: FakeCoop, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     fake.revoke_access_tokens()
     fake.refresh_error = "invalid_grant"
-    with pytest.raises(RefreshRefused):
+    with pytest.raises(TemporaryFailure):
         await client.list_shopping_lists()
     assert len(fake.requests) == 2
+    monkeypatch.setattr("coop_client.session.UNAUTHORIZED_GRACE", 0)
+    with pytest.raises(RefreshRefused):
+        await client.list_shopping_lists()
+    # The refused refresh token was not sent a second time.
+    assert len(fake.sent("POST", "/oauth2/token")) == 1
+
+
+async def test_an_accepted_call_starts_the_grace_over(
+    client: ShoppingListClient, fake: FakeCoop, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake.refresh_error = "invalid_grant"
+    fake.reject_bearer = True
+    with pytest.raises(TemporaryFailure):
+        await client.list_shopping_lists()
+    fake.reject_bearer = False
+    await client.list_shopping_lists()
+    fake.reject_bearer = True
+    # Counted from the first 401 the grace would be over; counted from this one it is not.
+    monkeypatch.setattr("coop_client.session.UNAUTHORIZED_GRACE", 0.0001)
+    with pytest.raises(TemporaryFailure):
+        await client.list_shopping_lists()
 
 
 async def test_a_missing_list_or_item_is_not_found(client: ShoppingListClient) -> None:

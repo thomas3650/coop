@@ -36,7 +36,7 @@ def session(
     http: aiohttp.ClientSession, config: RemoteConfiguration, fake: FakeCoop
 ) -> CoopSession:
     access, refresh = fake.issue_tokens()
-    tokens = Tokens(access_token=access, refresh_token=refresh, expires_at=2**40)
+    tokens = Tokens(access_token=access, refresh_token=refresh, expires_at=2**40, refresh_at=2**40)
     return CoopSession(http, config, tokens, _nothing)
 
 

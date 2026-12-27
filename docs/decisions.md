@@ -73,3 +73,9 @@ Format:
 - **Decision:** The receipt list is read back to a date by sending each page's cursor, as the app does, 2 seconds apart and at most 10 pages; a walk never reads a receipt's page. Home Assistant gets a Last receipt sensor, read every 3 hours and on the refresh button, and an action that answers on request. A receipt's lines never enter Home Assistant's history. Matching a receipt against the shared list is the assistant's job, not the integration's.
 - **Why:** The owner wants receipts where scripts, dashboards and Assist can use them. The cursor was measured working on 2026-12-06. Lines in the history would fill the recorder with household data. A receipt line and a list item share only text, so a match in code would be guesswork.
 - **Source:** [#43](https://github.com/thomas3650/coop/issues/43), [the spec](superpowers/specs/2026-12-06-receipts-in-home-assistant.md), [the research](research/2026-12-06-receipt-paging-static-read.md)
+
+### D10: Refresh the login daily, before the refresh token expires
+- **Date:** 2026-12-27 · **Status:** active
+- **Decision:** Home Assistant refreshes the Coop login once a day, with a call it makes anyway, while the access token is still good. A refused refresh token is never sent again, but the login goes on with its access token until that expires or Coop has answered it with 401 for three hours.
+- **Why:** Coop's refresh token does not outlive the seven-day access token, so a refresh that waits for the expiry, as the app's does, has been refused each time seen; the app then logs in again silently, which Coop's edge does not let Home Assistant do. It is one more request a day, of a kind the app sends, and the owner accepts that difference from the app. Coop has also answered 401 to an access token that worked again the same day.
+- **Source:** [#56](https://github.com/thomas3650/coop/issues/56), [the spec](superpowers/specs/2026-12-27-daily-refresh.md)

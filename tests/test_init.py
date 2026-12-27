@@ -20,6 +20,8 @@ from custom_components.coop_dk.const import (
     CONF_INSTALLATION_ID,
     CONF_LIST_ID,
     CONF_LOGIN_REFUSED,
+    CONF_REFRESH_AT,
+    CONF_REFRESH_REFUSED,
     CONF_REFRESH_TOKEN,
     DOMAIN,
     OPT_MCP_TOKEN_DIGEST,
@@ -60,6 +62,7 @@ async def test_loading_an_entry_reads_the_list_and_the_last_receipt_once(
             CONF_ACCESS_TOKEN: held.access_token,
             CONF_REFRESH_TOKEN: held.refresh_token,
             CONF_EXPIRES_AT: held.expires_at,
+            CONF_REFRESH_AT: held.refresh_at,
             CONF_LIST_ID: 1001,
         },
         options={OPT_MCP_TOKEN_DIGEST: "ab" * 32},
@@ -96,6 +99,7 @@ def entry_for(fake: FakeCoop, *, expires_in: float = 3600, **extra: Any) -> Mock
             CONF_ACCESS_TOKEN: held.access_token,
             CONF_REFRESH_TOKEN: held.refresh_token,
             CONF_EXPIRES_AT: held.expires_at,
+            CONF_REFRESH_AT: held.refresh_at,
             CONF_LIST_ID: 1001,
             **extra,
         },
@@ -146,3 +150,68 @@ async def test_an_entry_kept_refused_sends_nothing_across_setup_and_reload(
         assert state.state == STATE_UNAVAILABLE
     assert re_login_flows(hass) == [SOURCE_REAUTH]
     assert entry.data[CONF_LOGIN_REFUSED] is True
+
+
+DAY = 24 * 3600
+
+
+async def load(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def test_an_entry_without_a_refresh_time_refreshes_a_day_after_its_login(
+    hass: HomeAssistant, ha_http: Any, fake: FakeCoop
+) -> None:
+    entry = entry_for(fake, expires_in=6 * DAY - 60)
+    data = {k: v for k, v in entry.data.items() if k != CONF_REFRESH_AT}
+    entry = MockConfigEntry(domain=DOMAIN, data=data)
+    await load(hass, entry)
+    assert len(fake.sent("POST", "/oauth2/token")) == 1
+    assert entry.data[CONF_REFRESH_TOKEN] != data[CONF_REFRESH_TOKEN]
+    assert entry.data[CONF_REFRESH_AT] < entry.data[CONF_EXPIRES_AT] - 5 * DAY
+
+
+async def test_an_entry_without_a_refresh_time_does_not_refresh_on_its_first_day(
+    hass: HomeAssistant, ha_http: Any, fake: FakeCoop
+) -> None:
+    entry = entry_for(fake, expires_in=6 * DAY + 3600)
+    data = {k: v for k, v in entry.data.items() if k != CONF_REFRESH_AT}
+    await load(hass, MockConfigEntry(domain=DOMAIN, data=data))
+    assert fake.sent("POST", "/oauth2/token") == []
+
+
+async def test_a_refused_early_refresh_keeps_the_entities_and_asks_for_no_login(
+    hass: HomeAssistant, ha_http: Any, fake: FakeCoop
+) -> None:
+    fake.refresh_error = "invalid_grant"
+    entry = entry_for(fake, expires_in=5 * DAY, **{CONF_REFRESH_AT: 0.0})
+    await load(hass, entry)
+    for _ in range(2):
+        for entity_id in ENTITIES:
+            state = hass.states.get(entity_id)
+            assert state is not None
+            assert state.state != STATE_UNAVAILABLE
+        assert re_login_flows(hass) == []
+        assert CONF_LOGIN_REFUSED not in entry.data
+        assert entry.data[CONF_REFRESH_REFUSED] is True
+        # Kept in the entry: a reload does not send the refused refresh token again.
+        assert len(fake.sent("POST", "/oauth2/token")) == 1
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def test_a_passing_401_with_a_refused_refresh_asks_for_no_login(
+    hass: HomeAssistant, ha_http: Any, fake: FakeCoop
+) -> None:
+    fake.refresh_error = "invalid_grant"
+    fake.reject_bearer = True
+    entry = entry_for(fake)
+    await load(hass, entry)
+    assert not entry.runtime_data.coordinator.last_update_success
+    assert re_login_flows(hass) == []
+    fake.reject_bearer = False
+    await entry.runtime_data.coordinator.async_refresh()
+    assert entry.runtime_data.coordinator.last_update_success
+    assert len(fake.sent("POST", "/oauth2/token")) == 1

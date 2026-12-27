@@ -13,12 +13,18 @@ CONF_INSTALLATION_ID = "installation_id"
 CONF_ACCESS_TOKEN = "access_token"  # noqa: S105 - a key name
 CONF_REFRESH_TOKEN = "refresh_token"  # noqa: S105 - a key name
 CONF_EXPIRES_AT = "expires_at"
+# When the next early refresh is due. An entry made before version 0.4.2 has none.
+CONF_REFRESH_AT = "refresh_at"
+# True once Coop has refused the refresh token, which is then never sent again; the access token
+# may still be in use.
+CONF_REFRESH_REFUSED = "refresh_refused"
 CONF_LIST_ID = "list_id"
 # What version 0.4.0's email login kept in the entry: the email or phone, the login's id_token and
 # Coop's login session cookie with its expiry. Nothing reads them; a re-login removes them.
 EMAIL_LOGIN_KEYS = ("email_or_phone", "id_token", "session_cookie", "session_expires_at")
-# True once Coop has refused the refresh token: from then on nothing is sent to Coop, across
-# restarts and reloads, until the owner logs in again, which removes it.
+# True once the login has ended: the refresh token is refused and the access token is no longer
+# good. From then on nothing is sent to Coop, across restarts and reloads, until the owner logs in
+# again, which removes it.
 CONF_LOGIN_REFUSED = "login_refused"
 
 # The config entry's options: the SHA-256 hex digest of the MCP token, when one exists.

@@ -45,7 +45,7 @@ class HubError(Exception):
 
 
 class LoginNeeded(HubError):
-    """Coop refused the session's refresh token; the owner logs in again in Home Assistant."""
+    """The Coop login has ended; the owner logs in again in Home Assistant."""
 
     def __init__(self) -> None:
         super().__init__(
@@ -77,7 +77,7 @@ class Hub:
         on_login_needed: Callable[[], None],
         login_needed: bool = False,
     ) -> None:
-        """`login_needed` starts the hub as a refused refresh leaves it: every operation raises
+        """`login_needed` starts the hub as an ended login leaves it: every operation raises
         `LoginNeeded` and nothing is sent to Coop, not even for the remote configuration."""
         self._http = http
         self._config_url = config_url

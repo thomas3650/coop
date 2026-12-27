@@ -19,6 +19,7 @@ from custom_components.coop_dk.const import (
     CONF_EXPIRES_AT,
     CONF_INSTALLATION_ID,
     CONF_LIST_ID,
+    CONF_REFRESH_AT,
     CONF_REFRESH_TOKEN,
     DOMAIN,
 )
@@ -50,6 +51,7 @@ async def entry(hass: HomeAssistant, ha_http: Any, fake: FakeCoop) -> MockConfig
             CONF_ACCESS_TOKEN: held.access_token,
             CONF_REFRESH_TOKEN: held.refresh_token,
             CONF_EXPIRES_AT: held.expires_at,
+            CONF_REFRESH_AT: held.refresh_at,
             CONF_LIST_ID: 1001,
         },
     )
