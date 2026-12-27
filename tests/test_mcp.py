@@ -26,6 +26,7 @@ from custom_components.coop_dk.const import (
     CONF_EXPIRES_AT,
     CONF_INSTALLATION_ID,
     CONF_LIST_ID,
+    CONF_REFRESH_AT,
     CONF_REFRESH_TOKEN,
     DOMAIN,
     MCP_PATH,
@@ -69,6 +70,7 @@ def make_entry(
             CONF_ACCESS_TOKEN: held.access_token,
             CONF_REFRESH_TOKEN: held.refresh_token,
             CONF_EXPIRES_AT: held.expires_at,
+            CONF_REFRESH_AT: held.refresh_at,
             CONF_LIST_ID: 1001,
         },
         options=(

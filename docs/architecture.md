@@ -15,7 +15,7 @@ the details.
 | --- | --- | --- | --- |
 | Coop API client | The login from a browser, the session and its refresh, the shopping-list calls (no delete call), the receipt calls and the receipt parser, plus [the scrubber](domain-language.md#dl-scrubber); knows nothing of Home Assistant | [Coop](domain-language.md#coop) | [D3](decisions.md#d3-one-public-repo-for-client-and-integration) |
 | Home Assistant integration | Bundles the client inside its release zip, and is cut in four: | [Coop](domain-language.md#coop) and [This project](domain-language.md#this-project) | [D3](decisions.md#d3-one-public-repo-for-client-and-integration), [D7](decisions.md#d7-one-integration-holds-the-coop-session-and-the-mcp-server) |
-| — the hub | The one Coop session, every call to Coop one at a time, the walk back through the receipt list and the spacing between walks, the cache of parsed receipts; stops calling Coop after a [refused refresh](domain-language.md#dl-refused-refresh), and starts stopped after a restart or reload until the owner logs in again | | [D8](decisions.md#d8-receipts-read-through-the-mcp-server), [D9](decisions.md#d9-receipts-in-home-assistant-paged-back-to-a-date) |
+| — the hub | The one Coop session, every call to Coop one at a time, the walk back through the receipt list and the spacing between walks, the cache of parsed receipts; stops calling Coop once the [login has ended](domain-language.md#dl-ended-login), and starts stopped after a restart or reload until the owner logs in again | | [D8](decisions.md#d8-receipts-read-through-the-mcp-server), [D9](decisions.md#d9-receipts-in-home-assistant-paged-back-to-a-date) |
 | — the entities | The coordinator, which reads the list through the hub once per [read interval](domain-language.md#dl-read-interval) and takes every other read of it; the to-do entity for the shared list, which adds, ticks and unticks, and refuses rename and delete; the receipt coordinator, which reads the last receipt once per [receipt interval](domain-language.md#dl-receipt-interval); the [Last receipt](domain-language.md#dl-last-receipt) sensor; the [refresh button](domain-language.md#dl-refresh-button), which asks both coordinators to read; the [get receipts action](domain-language.md#dl-get-receipts-action) | | [D1](decisions.md#d1-never-delete-items-or-clear-indkøbte-varer), [D9](decisions.md#d9-receipts-in-home-assistant-paged-back-to-a-date) |
 | — the MCP endpoint | The [MCP token](domain-language.md#dl-mcp-token) check, the six tools and the check of their input; no tool deletes, clears or renames | | [D1](decisions.md#d1-never-delete-items-or-clear-indkøbte-varer), [D7](decisions.md#d7-one-integration-holds-the-coop-session-and-the-mcp-server) |
 | — setup | The paste-back login, the choice of list, re-authentication, creating or removing the MCP token, the read interval and the receipt interval | | [D7](decisions.md#d7-one-integration-holds-the-coop-session-and-the-mcp-server) |
@@ -28,12 +28,13 @@ The borders inside the integration:
   exists.
 - **The background calls** are the two coordinators' reads: the list once when the integration
   loads and then once per read interval, and the last receipt once when it loads and then once per
-  receipt interval. A failed read waits for the next one. Every other call to Coop starts with
+  receipt interval. The first call to Coop a day or more after the last refresh brings the
+  [daily refresh](domain-language.md#dl-daily-refresh) with it. A failed read waits for the next one. Every other call to Coop starts with
   something a person or an agent did: a change to the list, the refresh button, the get receipts
   action, a tool call, or a step of setup or re-authentication the owner submits.
 - **The hub tells the coordinator about every read of the list,** so a tool's read or a change's
   read updates the entities at no extra call.
-- **One call to Coop at a time,** across all agents and entities. After a refused refresh the hub
+- **One call to Coop at a time,** across all agents and entities. Once the login has ended the hub
   sends nothing until the owner logs in again, which reloads the integration with a new hub.
 
 ## Contracts
@@ -55,7 +56,7 @@ versioned.
 | Data | Where | Owned by | Personal data |
 | --- | --- | --- | --- |
 | Owner's Coop credentials | `.env` locally (gitignored) | [The owner](domain-language.md#dl-owner) | Yes |
-| Coop access and refresh tokens, [installation id](domain-language.md#dl-installation-id), chosen list, whether a refresh was refused; until the next re-login, what version 0.4.0's email login kept ([security](security.md#secrets)) | Home Assistant config entry's data, on the Home Assistant that holds the login | Home Assistant integration | Yes |
+| Coop access and refresh tokens, [installation id](domain-language.md#dl-installation-id), chosen list, when the next refresh is due, whether a refresh was refused and whether the login has ended; until the next re-login, what version 0.4.0's email login kept ([security](security.md#secrets)) | Home Assistant config entry's data, on the Home Assistant that holds the login | Home Assistant integration | Yes |
 | MCP token | Only its SHA-256 fingerprint, in the config entry's options; the token itself is shown once and never stored | Home Assistant integration | No |
 | Read interval, receipt interval | The config entry's options | Home Assistant integration | No |
 | Shared list items | Coop's shopping-list service; the hub holds the last read in memory, to check an item id, and never answers a tool from it; the to-do entity shows the last read until the next | Coop | Yes |

@@ -39,12 +39,13 @@ async def send(
     token = await session.access_token()
     status, body = await _send_once(http, method, url, token, params, json_body, limit)
     if status == 401:
-        # The session refreshes once the access token's expiry has passed, so a 401 means Coop
+        # The session refreshes before the access token's expiry has passed, so a 401 means Coop
         # turned down a token the client still held valid; the log names the service only.
         _LOGGER.warning("Coop's %s answered 401; refreshing the session", urlsplit(url).hostname)
         token = await session.refresh_after_401(token)
         status, body = await _send_once(http, method, url, token, params, json_body, limit)
     if 200 <= status < 300:
+        session.token_accepted()
         return body
     if status == 404:
         raise NotFound("Coop no longer has that list or item")

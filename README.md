@@ -209,8 +209,10 @@ transaction or receipt numbers, payment lines or the store's address
 
 ### When Coop refuses the login
 
-When Coop refuses the saved login ([refused refresh](docs/domain-language.md#dl-refused-refresh)),
-the read or tool call that met the refusal says that the login has expired, and Home Assistant asks
+Home Assistant renews the saved login once a day
+([daily refresh](docs/domain-language.md#dl-daily-refresh)). When Coop refuses that and the login
+has [ended](docs/domain-language.md#dl-ended-login), the next read or tool call says that the login
+has expired, and Home Assistant asks
 to re-authenticate the Coop integration. Until then the to-do entity is unavailable, every tool
 answers the same, and nothing is sent to Coop. Re-authenticate with the same three pastes as setup;
 the chosen list, the read interval and the MCP token stay as they are.

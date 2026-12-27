@@ -43,7 +43,7 @@ protection of the Home Assistant host and its backups.
 | In | Addresses pasted into setup | The owner's browser | Capped at 8192 characters; read as data and accepted only as a continuation of this login's own request |
 | In | Coop's answers | Coop hosts | Every answer read up to 1,000,000 bytes, then refused; an answer of an unexpected shape is a failure, not a guess |
 | In | Coop's receipt page (HTML) | Coop's receipt host | Parsed into fields and never rendered or passed on; the member number, transaction and receipt numbers, payment and address dropped at the parse; a page whose till total disagrees or whose lines differ from the total by more than 1.00 kr is answered as unparsed (a mismatch up to 1.00 kr with matching till total carries a warning) |
-| Out | Coop API requests | Coop hosts observed in app captures | Deselected in offline test runs; live runs and captures require a fresh ask ([`AGENTS.md`](../AGENTS.md#live-requests)). At runtime: the list once per [read interval](domain-language.md#dl-read-interval) and the last receipt once per [receipt interval](domain-language.md#dl-receipt-interval); otherwise only on a change to the list, the refresh button, the get receipts action, an agent's tool call, or a setup step the owner submits. One at a time, and none after a [refused refresh](domain-language.md#dl-refused-refresh), across restarts and reloads, until the owner logs in again |
+| Out | Coop API requests | Coop hosts observed in app captures | Deselected in offline test runs; live runs and captures require a fresh ask ([`AGENTS.md`](../AGENTS.md#live-requests)). At runtime: the list once per [read interval](domain-language.md#dl-read-interval) and the last receipt once per [receipt interval](domain-language.md#dl-receipt-interval); otherwise only on a change to the list, the refresh button, the get receipts action, an agent's tool call, or a setup step the owner submits; and with the first of these a day or more after the last refresh, the [daily refresh](domain-language.md#dl-daily-refresh). One at a time, and none once the [login has ended](domain-language.md#dl-ended-login), across restarts and reloads, until the owner logs in again |
 
 ## What it never does
 
@@ -59,7 +59,7 @@ The rules in [`AGENTS.md`](../AGENTS.md#non-negotiable-rules) and:
   error answer to a refused refresh (`error`, `error_description`, `error_hint`, `error_debug`) as Coop sent them,
   up to 500 characters each.
 - Never accepts a Home Assistant login on the MCP server: only the MCP token opens it.
-- Never calls Coop in the background beyond the two scheduled reads, the list and the last receipt, each no more often than its interval allows.
+- Never calls Coop in the background beyond the two scheduled reads, the list and the last receipt, each no more often than its interval allows, and the token refresh a read may bring with it.
 - Never hands an agent, the action or the sensor a receipt's member number, transaction or receipt numbers, payment lines or the store's address.
 
 Every user of the house's Home Assistant can read the owner's receipts: the [Last receipt](domain-language.md#dl-last-receipt) sensor shows the newest one with its lines, and the get receipts action answers anyone who may call actions. Its lines never enter Home Assistant's history.

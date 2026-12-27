@@ -6,6 +6,23 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-27
+
+### Changed
+
+- The log says when the login was refreshed, and whether Coop gave a new refresh token, at info
+  level.
+
+### Fixed
+
+- The Coop login ended about every seven days: Home Assistant refreshed it only once the access
+  token had expired, and Coop's refresh token has expired by then too. It now refreshes once a day,
+  with a read or a change it makes anyway. If you are asked to log in to Coop, do that once more
+  after the update.
+- A refused refresh no longer ends the login while the access token still works. The refused
+  refresh token is never sent again. The login ends when the access token expires, or after Coop
+  has answered it with 401 for three hours.
+
 ## [0.4.1] - 2026-12-17
 
 ### Removed

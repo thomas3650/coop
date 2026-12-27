@@ -8,8 +8,8 @@ import aiohttp
 import pytest
 from coop_client.config import RemoteConfiguration
 from coop_client.errors import RefreshRefused, TemporaryFailure
-from coop_client.session import CoopSession
-from coop_client.tokens import Tokens
+from coop_client.session import UNAUTHORIZED_GRACE, CoopSession
+from coop_client.tokens import REFRESH_AFTER, Tokens
 from fake_coop import FakeCoop
 
 pytest_plugins = ["client_fixtures"]
@@ -48,7 +48,9 @@ def _session(
 ) -> tuple[CoopSession, Tokens]:
     access, refresh = fake.issue_tokens()
     expires_at = NOW - 1 if expired else NOW + 3600
-    tokens = Tokens(access_token=access, refresh_token=refresh, expires_at=expires_at)
+    tokens = Tokens(
+        access_token=access, refresh_token=refresh, expires_at=expires_at, refresh_at=expires_at
+    )
     session = CoopSession(http, config, tokens, stored or Stored(), clock=clock or Clock())
     return session, tokens
 
@@ -271,7 +273,7 @@ async def test_when_on_tokens_fails_the_error_reaches_the_caller_and_the_session
         raise StoreFailed
 
     access, refresh = fake.issue_tokens()
-    old = Tokens(access_token=access, refresh_token=refresh, expires_at=NOW - 1)
+    old = Tokens(access_token=access, refresh_token=refresh, expires_at=NOW - 1, refresh_at=NOW)
     session = CoopSession(http, config, old, failing, clock=Clock())
     with pytest.raises(StoreFailed):
         await session.access_token()
@@ -420,7 +422,7 @@ async def test_a_kept_refresh_token_that_cannot_be_stored_raises(
         raise OSError("disk full")
 
     access, refresh = fake.issue_tokens()
-    old = Tokens(access_token=access, refresh_token=refresh, expires_at=NOW - 1)
+    old = Tokens(access_token=access, refresh_token=refresh, expires_at=NOW - 1, refresh_at=NOW)
     session = CoopSession(http, config, old, broken, clock=Clock())
     fake.omit_access_token = True
     with pytest.raises(OSError, match="disk full"):
@@ -440,3 +442,181 @@ async def test_an_unreadable_200_without_a_new_refresh_token_stores_nothing(
         await session.access_token()
     assert stored.tokens == []
     assert session.tokens == old
+
+
+# The early refresh: once a day while the access token is still good, because Coop's refresh token
+# does not outlive it. A failed one leaves the access token in use.
+
+
+def _due(
+    http: aiohttp.ClientSession,
+    config: RemoteConfiguration,
+    fake: FakeCoop,
+    *,
+    stored: Stored | None = None,
+    clock: Clock | None = None,
+) -> tuple[CoopSession, Tokens]:
+    """A session whose early refresh is due and whose access token has six days left."""
+    access, refresh = fake.issue_tokens()
+    tokens = Tokens(
+        access_token=access,
+        refresh_token=refresh,
+        expires_at=NOW + 6 * 24 * 3600,
+        refresh_at=NOW,
+    )
+    session = CoopSession(http, config, tokens, stored or Stored(), clock=clock or Clock())
+    return session, tokens
+
+
+async def test_a_day_after_a_refresh_the_next_one_is_due_and_not_before(
+    http: aiohttp.ClientSession, config: RemoteConfiguration, fake: FakeCoop
+) -> None:
+    clock = Clock()
+    stored = Stored()
+    session, old = _due(http, config, fake, stored=stored, clock=clock)
+    first = await session.access_token()
+    assert first != old.access_token
+    assert stored.tokens == [session.tokens]
+    assert session.tokens.refresh_at == NOW + REFRESH_AFTER
+    clock.now = NOW + REFRESH_AFTER - 1
+    assert await session.access_token() == first
+    assert _refreshes(fake) == 1
+    clock.now = NOW + REFRESH_AFTER
+    assert await session.access_token() != first
+    assert _refreshes(fake) == 2
+
+
+async def test_a_refused_early_refresh_keeps_the_access_token_and_is_never_sent_again(
+    http: aiohttp.ClientSession,
+    config: RemoteConfiguration,
+    fake: FakeCoop,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    fake.refresh_error = "invalid_grant"
+    clock = Clock()
+    stored = Stored()
+    session, old = _due(http, config, fake, stored=stored, clock=clock)
+    with caplog.at_level(logging.WARNING, logger="coop_client"):
+        assert await session.access_token() == old.access_token
+        assert await session.access_token() == old.access_token
+    # Said once, not at every call.
+    assert caplog.text.count("in use until it expires in 144 hours") == 1
+    assert [t.refresh_refused for t in stored.tokens] == [True]
+    clock.now = old.expires_at - 1
+    assert await session.access_token() == old.access_token
+    assert _refreshes(fake) == 1
+    # At expiry the login has ended, without sending the refused token again.
+    clock.now = old.expires_at
+    with pytest.raises(RefreshRefused):
+        await session.access_token()
+    assert _refreshes(fake) == 1
+
+
+async def test_a_session_made_from_refused_tokens_does_not_send_them(
+    http: aiohttp.ClientSession, config: RemoteConfiguration, fake: FakeCoop
+) -> None:
+    stored = Stored()
+    fake.refresh_error = "invalid_grant"
+    session, old = _due(http, config, fake, stored=stored)
+    await session.access_token()
+    fake.requests.clear()
+    restarted = CoopSession(http, config, stored.tokens[-1], Stored(), clock=Clock())
+    assert await restarted.access_token() == old.access_token
+    assert fake.requests == []
+
+
+async def test_an_early_refresh_that_fails_for_now_waits_a_day(
+    http: aiohttp.ClientSession, config: RemoteConfiguration, fake: FakeCoop
+) -> None:
+    fake.fail_with = 503
+    clock = Clock()
+    stored = Stored()
+    session, old = _due(http, config, fake, stored=stored, clock=clock)
+    assert await session.access_token() == old.access_token
+    assert [t.refresh_at for t in stored.tokens] == [NOW + REFRESH_AFTER]
+    fake.fail_with = None
+    clock.now = NOW + REFRESH_AFTER - 1
+    assert await session.access_token() == old.access_token
+    assert _refreshes(fake) == 1
+    clock.now = NOW + REFRESH_AFTER
+    assert await session.access_token() != old.access_token
+
+
+async def test_an_unreadable_early_refresh_does_not_go_back_to_the_old_access_token(
+    http: aiohttp.ClientSession, config: RemoteConfiguration, fake: FakeCoop
+) -> None:
+    session, old = _due(http, config, fake)
+    fake.omit_access_token = True
+    with pytest.raises(TemporaryFailure):
+        await session.access_token()
+    fake.omit_access_token = False
+    assert await session.access_token() != old.access_token
+
+
+@pytest.mark.parametrize(
+    ("omit", "says"), [(False, "a new refresh token"), (True, "no new refresh token")]
+)
+async def test_a_refresh_logs_whether_coop_gave_a_new_refresh_token(
+    http: aiohttp.ClientSession,
+    config: RemoteConfiguration,
+    fake: FakeCoop,
+    caplog: pytest.LogCaptureFixture,
+    omit: bool,
+    says: str,
+) -> None:
+    fake.omit_refresh_token = omit
+    session, _ = _due(http, config, fake)
+    with caplog.at_level(logging.INFO, logger="coop_client"):
+        await session.access_token()
+    assert f"; Coop gave {says}" in caplog.text
+    assert session.tokens.refresh_token not in caplog.text
+
+
+# A 401 on an access token that has not expired, when the refresh is refused too. Coop has been
+# seen to answer one to a token that worked again later, so it does not end the login at once.
+
+
+async def test_a_401_with_a_refused_refresh_does_not_end_the_login_at_once(
+    http: aiohttp.ClientSession, config: RemoteConfiguration, fake: FakeCoop
+) -> None:
+    fake.refresh_error = "invalid_grant"
+    session, tokens = _session(http, config, fake, expired=False)
+    with pytest.raises(TemporaryFailure):
+        await session.refresh_after_401(tokens.access_token)
+    assert await session.access_token() == tokens.access_token
+    with pytest.raises(TemporaryFailure):
+        await session.refresh_after_401(tokens.access_token)
+    assert _refreshes(fake) == 1
+
+
+async def test_401s_that_go_on_past_the_grace_end_the_login(
+    http: aiohttp.ClientSession, config: RemoteConfiguration, fake: FakeCoop
+) -> None:
+    fake.refresh_error = "invalid_grant"
+    clock = Clock()
+    session, tokens = _due(http, config, fake, clock=clock)
+    with pytest.raises(TemporaryFailure):
+        await session.refresh_after_401(tokens.access_token)
+    clock.now = NOW + UNAUTHORIZED_GRACE - 1
+    with pytest.raises(TemporaryFailure):
+        await session.refresh_after_401(tokens.access_token)
+    clock.now = NOW + UNAUTHORIZED_GRACE
+    with pytest.raises(RefreshRefused):
+        await session.refresh_after_401(tokens.access_token)
+    with pytest.raises(RefreshRefused):
+        await session.access_token()
+    assert _refreshes(fake) == 1
+
+
+async def test_an_accepted_call_starts_the_grace_over(
+    http: aiohttp.ClientSession, config: RemoteConfiguration, fake: FakeCoop
+) -> None:
+    fake.refresh_error = "invalid_grant"
+    clock = Clock()
+    session, tokens = _due(http, config, fake, clock=clock)
+    with pytest.raises(TemporaryFailure):
+        await session.refresh_after_401(tokens.access_token)
+    session.token_accepted()
+    clock.now = NOW + UNAUTHORIZED_GRACE
+    with pytest.raises(TemporaryFailure):
+        await session.refresh_after_401(tokens.access_token)

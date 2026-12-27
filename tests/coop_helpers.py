@@ -53,7 +53,10 @@ class InFlight:
 def logged_in(fake: FakeCoop, *, expires_in: float = 3600) -> Tokens:
     """Tokens the fake accepts, as a finished login would hold."""
     access, refresh = fake.issue_tokens()
-    return Tokens(access_token=access, refresh_token=refresh, expires_at=time.time() + expires_in)
+    expires_at = time.time() + expires_in
+    return Tokens(
+        access_token=access, refresh_token=refresh, expires_at=expires_at, refresh_at=expires_at
+    )
 
 
 def daily_receipts(fake: FakeCoop, count: int) -> None:

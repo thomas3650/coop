@@ -276,7 +276,8 @@ Who-else-calls: the app, on a 401 from a service, before retrying the call
 (inferred from app 26.12.0); and when it opened eleven days after its login, past
 the access token's seven days (measured 2026-12-16, app 26.12.0). Two app starts
 within the access token's seven days made no refresh (measured 2026-12-05, app
-26.12.0).
+26.12.0). This project refreshes once a day, which the app has not been seen to do
+([D10](decisions.md#d10-refresh-the-login-daily-before-the-refresh-token-expires)).
 
 **Errors** — **400**, when Coop refused the refresh token eleven days after the
 login that gave it; the app then logged in again silently, as A-AUTH-1 says
@@ -288,6 +289,10 @@ login that gave it; the app then logged in again silently, as A-AUTH-1 says
   "error_description": "<redacted>"   // ends "The refresh token is malformed or not valid."
 }
 ```
+
+The same `invalid_grant` ended "The refresh token expired." when Home Assistant
+refreshed minutes after the access token's seven days (measured 2026-12-24, this
+project's own refresh).
 
 The app's own error names are under [Errors the app names](#errors-the-app-names).
 
@@ -574,8 +579,9 @@ Each is open until a capture answers it; an answered item is deleted.
    old one does is not tested).
 2. The put-back call's request and response, the `restoreItemOrder` value the app
    sends, and the shape of any error.
-3. The refresh token's lifetime: Coop refused the app's eleven days after its login, and the owner's Home
-   Assistant's about three days after its own; whether age is the reason is not known.
+3. The refresh token's exact lifetime. It is at most about the access token's seven days: Coop said it had
+   expired minutes after them (2026-12-24). A refusal about three days after a login (2026-12-09) gave no
+   reason, so it may be shorter. Whether a refresh starts it over, or it counts from the login.
 4. Where `app_installation_id` comes from.
 5. Which calls the app's widget makes when it polls, and how often.
 6. Whether a free-text add sends `suggestionId` or `categoryId`.
