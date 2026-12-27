@@ -23,6 +23,7 @@ from custom_components.coop_dk.const import (
     CONF_LIST_ID,
     CONF_LOGIN_REFUSED,
     CONF_REFRESH_AT,
+    CONF_REFRESH_REFUSED,
     CONF_REFRESH_TOKEN,
     DOMAIN,
     EMAIL_LOGIN_KEYS,
@@ -329,7 +330,12 @@ async def test_a_relogin_clears_the_refused_mark_and_the_email_login_s_leftovers
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="Coop",
-        data={**base.data, **leftovers, CONF_LOGIN_REFUSED: True},
+        data={
+            **base.data,
+            **leftovers,
+            CONF_LOGIN_REFUSED: True,
+            CONF_REFRESH_REFUSED: True,
+        },
     )
     entry.add_to_hass(hass)
 
@@ -342,6 +348,7 @@ async def test_a_relogin_clears_the_refused_mark_and_the_email_login_s_leftovers
     await hass.async_block_till_done()
 
     assert CONF_LOGIN_REFUSED not in entry.data
+    assert entry.data[CONF_REFRESH_REFUSED] is False
     assert not set(EMAIL_LOGIN_KEYS) & set(entry.data)
     assert entry.data[CONF_LIST_ID] == 1002
     assert entry.data[CONF_INSTALLATION_ID] == INSTALLATION_ID

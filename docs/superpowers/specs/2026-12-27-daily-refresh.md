@@ -17,6 +17,7 @@ only after that, when Coop answers "The refresh token expired." (2026-12-24). No
 | A day or more after the last refresh or login, at the first call to Coop | One refresh, then the call. The new tokens are stored before the call is sent |
 | That refresh is refused | The refresh token is never sent again, across restarts too. The access token stays in use. The log says how long it has left |
 | That refresh fails for now (Coop unreachable, a 5xx) | The access token stays in use; the next try is a day later |
+| A refresh answers with a new refresh token but is otherwise unreadable | The new refresh token is kept and the next call refreshes with it, once. If that answer is unreadable too, the login has ended |
 | The access token has expired | A refresh, as before; if the refresh token was refused earlier, the login has ended and nothing is sent |
 | A call answers 401 | A refresh and one retry, as before. If the refresh is refused, that call fails for now, and the login ends only once the 401s have gone on for three hours with no accepted call between |
 | An entry made before this version | Its first refresh is due a day after its login |
@@ -28,7 +29,8 @@ only after that, when Coop answers "The refresh token expired." (2026-12-24). No
 
 - At most one more request to Coop a day, the same request the app sends. The app sends it only after a 401, so
   this differs from the app; the owner accepts that (2026-12-27).
-- A dead access token may be sent for up to three hours, by calls that would have been made anyway.
+- A dead access token may be sent for up to three hours, counted anew after a restart, by calls that
+  would have been made anyway.
 
 ## Not known until it runs
 

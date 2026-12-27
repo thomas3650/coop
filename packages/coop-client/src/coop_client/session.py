@@ -36,6 +36,9 @@ _LOGGER = logging.getLogger(__name__)
 # day; the wait spares the owner a login then, and is short so a dead token is not sent for long.
 UNAUTHORIZED_GRACE = 3 * 3600
 
+# The `expires_at` of tokens whose refresh token came from an answer the client could not read.
+_KEPT = 0.0
+
 # The longest error text from Coop that is logged; the answer is untrusted. Long enough for Ory's
 # generic invalid_grant text, about 230 characters, and a reason appended to it.
 _LOGGED_TEXT = 500
@@ -197,18 +200,25 @@ class CoopSession:
 
         Coop may already have spent the old refresh token, so dropping a new one would end the
         session at the next refresh. The access token is marked expired, so the next call
-        refreshes with the new refresh token.
+        refreshes with the new refresh token, once: when that answer cannot be read either, the
+        refresh counts as refused. Without that end, every call would refresh.
         """
         _LOGGER.warning(
             "The Coop refresh answered 200 with something the client cannot read: %r",
             _answer_shape(answer),
         )
         refresh = answer.get("refresh_token") if isinstance(answer, dict) else None
-        if not isinstance(refresh, str) or not refresh or refresh == old.refresh_token:
+        again = old.expires_at == _KEPT
+        if not isinstance(refresh, str) or not refresh:
             return
-        kept = replace(old, refresh_token=refresh, expires_at=0.0)
+        if refresh == old.refresh_token and not again:
+            return
+        kept = replace(old, refresh_token=refresh, expires_at=_KEPT, refresh_refused=again)
         self._tokens = kept
         await self._store(kept)
+        if again:
+            _LOGGER.warning("The Coop refresh was unreadable twice in a row; the login has ended")
+            raise RefreshRefused("Coop's refresh answers cannot be read; log in again")
         _LOGGER.warning("The new Coop refresh token from that answer was kept and stored")
 
     async def _store(self, tokens: Tokens) -> None:

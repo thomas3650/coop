@@ -553,6 +553,37 @@ async def test_an_unreadable_early_refresh_does_not_go_back_to_the_old_access_to
     assert await session.access_token() != old.access_token
 
 
+async def test_answers_that_stay_unreadable_end_the_login_after_one_more_refresh(
+    http: aiohttp.ClientSession, config: RemoteConfiguration, fake: FakeCoop
+) -> None:
+    fake.omit_access_token = True
+    stored = Stored()
+    session, _ = _due(http, config, fake, stored=stored)
+    with pytest.raises(TemporaryFailure):
+        await session.access_token()
+    # The same holds after a restart in between: the stored tokens say that one was tried.
+    session = CoopSession(http, config, stored.tokens[-1], stored, clock=Clock())
+    for _ in range(3):
+        with pytest.raises(RefreshRefused):
+            await session.access_token()
+    assert _refreshes(fake) == 2
+    assert stored.tokens[-1].refresh_refused
+
+
+async def test_a_second_unreadable_answer_ends_the_login_even_with_the_same_refresh_token(
+    http: aiohttp.ClientSession, config: RemoteConfiguration, fake: FakeCoop
+) -> None:
+    session, _ = _due(http, config, fake)
+    fake.fail_with = 200
+    fake.fail_body = {"refresh_token": "fake-rt-kept"}
+    with pytest.raises(TemporaryFailure):
+        await session.access_token()
+    for _ in range(3):
+        with pytest.raises(RefreshRefused):
+            await session.access_token()
+    assert _refreshes(fake) == 2
+
+
 @pytest.mark.parametrize(
     ("omit", "says"), [(False, "a new refresh token"), (True, "no new refresh token")]
 )
