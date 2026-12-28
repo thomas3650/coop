@@ -136,8 +136,33 @@ class CoopConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_login_next(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """The next address to open in the same browser."""
+        """The next address to open in the same browser.
+
+        No input means the dialog was closed and opened again: Home Assistant keeps a re-login
+        open when its dialog closes, so this is where the owner can leave a stuck login.
+        """
+        if user_input is None:
+            return await self.async_step_resume()
         return await self._paste_back("login_next", user_input)
+
+    async def async_step_resume(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Go on with the login already started, or drop it for a new one."""
+        return self.async_show_menu(
+            step_id="resume", menu_options=["continue_login", "start_again"]
+        )
+
+    async def async_step_continue_login(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The address the login had come to."""
+        return self._login_form("login_next", {})
+
+    async def async_step_start_again(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """A new login; the one before it can no longer be finished."""
+        self._begin_login()
+        return self._login_form("login", {})
 
     async def _paste_back(
         self, step_id: str, user_input: dict[str, Any] | None
@@ -190,7 +215,11 @@ class CoopConfigFlow(ConfigFlow, domain=DOMAIN):
             # does what version 0.4.0's email login kept, which nothing reads.
             entry = self._get_reauth_entry()
             kept = {k: v for k, v in entry.data.items() if k not in _DROPPED_AT_RELOGIN}
-            return self.async_update_reload_and_abort(entry, data={**kept, **tokens_data(tokens)})
+            # The reload is asked for here: the entry's update listener only sets the intervals, and
+            # Home Assistant's own update-and-reload is not for an entry with a listener.
+            self.hass.config_entries.async_update_entry(entry, data={**kept, **tokens_data(tokens)})
+            self.hass.config_entries.async_schedule_reload(entry.entry_id)
+            return self.async_abort(reason="reauth_successful")
         return await self.async_step_pick_list()
 
     async def _keep_tokens(self, tokens: Tokens) -> None:

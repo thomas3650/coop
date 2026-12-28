@@ -60,7 +60,9 @@ open throughout.
 
    When the browser still remembers a Coop login, the first link may go straight to that
    `https://mobile-app/auth-redirect` address: paste it at once. If the dialog says an address is
-   from an earlier login, close the dialog, start again, and open the new link in a private window.
+   from an earlier login, close the old Coop tabs and the dialog, open the login again, and open its
+   link in a private window. A re-login that was left at its second or third paste asks whether to
+   continue or to start again: start again.
 6. **The list:** if the Coop account has one shopping list, it is used. With several, choose the
    shared one.
 
