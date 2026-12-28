@@ -369,10 +369,10 @@ async def test_a_reopened_relogin_can_start_again_with_a_new_login(
     # The new login is made locally.
     assert fake.requests == []
 
-    result = await paste(hass, flow_id, await final_address(ha_http, old_link))
-    assert result["errors"] == {"address": "earlier_login"}
-    result = await paste(hass, flow_id, await final_address(ha_http, link))
-    assert result["reason"] == "reauth_successful"
+    pasted = await paste(hass, flow_id, await final_address(ha_http, old_link))
+    assert pasted["errors"] == {"address": "earlier_login"}
+    pasted = await paste(hass, flow_id, await final_address(ha_http, link))
+    assert pasted["reason"] == "reauth_successful"
     await hass.async_block_till_done()
 
 
@@ -390,8 +390,8 @@ async def test_a_reopened_relogin_can_go_on_where_it_was(
     assert result["step_id"] == "login_next"
     assert result["description_placeholders"] is not None
     assert result["description_placeholders"]["link"] == HAND_OFF_PAGE
-    result = await paste(hass, flow_id, await final_address(ha_http, link))
-    assert result["reason"] == "reauth_successful"
+    pasted = await paste(hass, flow_id, await final_address(ha_http, link))
+    assert pasted["reason"] == "reauth_successful"
     await hass.async_block_till_done()
 
 

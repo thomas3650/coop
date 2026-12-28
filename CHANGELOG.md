@@ -6,6 +6,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-28
+
+### Fixed
+
+- A re-login that was closed halfway asks, when opened again, whether to continue or to start a new
+  login; before, it kept the old one until it was cancelled. The texts say to close old Coop tabs
+  first ([#58](https://github.com/thomas3650/coop/issues/58)).
+- A finished re-login no longer logs Home Assistant's warning about the update listener
+  ([#58](https://github.com/thomas3650/coop/issues/58)).
+
 ## [0.4.2] - 2026-12-27
 
 ### Changed
