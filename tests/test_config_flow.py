@@ -322,6 +322,107 @@ async def test_reauth_changes_the_tokens_only(
     await hass.async_block_till_done()
 
 
+HAND_OFF_PAGE = "https://idp.coopdk.lobyco.net/login/continue?step=2"
+HAND_OFF = "https://app.coop.dk/mitid-authentication?url=" + quote(HAND_OFF_PAGE, safe="")
+
+
+async def reopened_at_the_second_paste(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> tuple[str, str]:
+    """A re-login left at its second paste and opened again: its flow id and its first link."""
+    result = await entry.start_reauth_flow(hass)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["description_placeholders"] is not None
+    link = result["description_placeholders"]["link"]
+    assert (await paste(hass, result["flow_id"], HAND_OFF))["step_id"] == "login_next"
+
+    # Opening the dialog again asks the flow for its step, with no input.
+    result = await hass.config_entries.flow.async_configure(result["flow_id"])
+    assert result["type"] is FlowResultType.MENU
+    assert result["step_id"] == "resume"
+    assert result["menu_options"] == ["continue_login", "start_again"]
+    # The menu is asked for again if the dialog is closed on it.
+    result = await hass.config_entries.flow.async_configure(result["flow_id"])
+    assert result["type"] is FlowResultType.MENU
+    return result["flow_id"], link
+
+
+async def test_a_reopened_relogin_can_start_again_with_a_new_login(
+    hass: HomeAssistant, ha_http: aiohttp.ClientSession, fake: FakeCoop
+) -> None:
+    entry = entry_for(fake)
+    entry.add_to_hass(hass)
+    flow_id, old_link = await reopened_at_the_second_paste(hass, entry)
+    fake.requests.clear()
+
+    result = await hass.config_entries.flow.async_configure(
+        flow_id, {"next_step_id": "start_again"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "login"
+    assert result["description_placeholders"] is not None
+    link = result["description_placeholders"]["link"]
+    old, new = (parse_qs(urlsplit(url).query) for url in (old_link, link))
+    for secret in ("state", "nonce", "code_challenge"):
+        assert new[secret] != old[secret]
+    assert new["app_installation_id"] == old["app_installation_id"] == [INSTALLATION_ID]
+    # The new login is made locally.
+    assert fake.requests == []
+
+    result = await paste(hass, flow_id, await final_address(ha_http, old_link))
+    assert result["errors"] == {"address": "earlier_login"}
+    result = await paste(hass, flow_id, await final_address(ha_http, link))
+    assert result["reason"] == "reauth_successful"
+    await hass.async_block_till_done()
+
+
+async def test_a_reopened_relogin_can_go_on_where_it_was(
+    hass: HomeAssistant, ha_http: aiohttp.ClientSession, fake: FakeCoop
+) -> None:
+    entry = entry_for(fake)
+    entry.add_to_hass(hass)
+    flow_id, link = await reopened_at_the_second_paste(hass, entry)
+
+    result = await hass.config_entries.flow.async_configure(
+        flow_id, {"next_step_id": "continue_login"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "login_next"
+    assert result["description_placeholders"] is not None
+    assert result["description_placeholders"]["link"] == HAND_OFF_PAGE
+    result = await paste(hass, flow_id, await final_address(ha_http, link))
+    assert result["reason"] == "reauth_successful"
+    await hass.async_block_till_done()
+
+
+async def test_a_relogin_reloads_a_loaded_entry_once_with_no_warning(
+    hass: HomeAssistant,
+    ha_http: aiohttp.ClientSession,
+    fake: FakeCoop,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    entry = entry_for(fake)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    # Only a loaded entry has the update listener the warning is about.
+    assert entry.update_listeners
+
+    result = await entry.start_reauth_flow(hass)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["description_placeholders"] is not None
+    link = result["description_placeholders"]["link"]
+    address = await final_address(ha_http, link)
+    fake.requests.clear()
+    result = await paste(hass, result["flow_id"], address)
+    assert result["reason"] == "reauth_successful"
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert len(fake.sent("GET", f"{LIST_PATH}/1002/items")) == 1
+    assert "update listener" not in caplog.text
+
+
 async def test_a_relogin_clears_the_refused_mark_and_the_email_login_s_leftovers(
     hass: HomeAssistant, ha_http: aiohttp.ClientSession, fake: FakeCoop
 ) -> None:
