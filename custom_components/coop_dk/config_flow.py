@@ -160,7 +160,7 @@ class CoopConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_start_again(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """A new login; the addresses of the one before it are refused from here on."""
+        """A new login; the one before it can no longer be finished."""
         self._begin_login()
         return self._login_form("login", {})
 
